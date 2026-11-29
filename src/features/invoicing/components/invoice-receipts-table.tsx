@@ -73,6 +73,17 @@ export function InvoiceReceiptsTable({
         headerClassName="px-6 py-4 border-b border-border/70 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         controls={
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <SectionEditControls
+              hasItems={sortedReceipts.length > 0}
+              isEditing={isEditingReceipts}
+              selectedCount={selectedReceiptIds.length}
+              onStartEdit={() => setIsEditingReceipts(true)}
+              onCancelEdit={() => {
+                setIsEditingReceipts(false);
+                setSelectedReceiptIds([]);
+              }}
+              onDeleteSelected={onDeleteSelected}
+            />
             <button
               type="button"
               onClick={() =>
@@ -88,17 +99,6 @@ export function InvoiceReceiptsTable({
                   : t("common:sort.descending", "Descending (Z-A)")}
               </span>
             </button>
-            <SectionEditControls
-              hasItems={sortedReceipts.length > 0}
-              isEditing={isEditingReceipts}
-              selectedCount={selectedReceiptIds.length}
-              onStartEdit={() => setIsEditingReceipts(true)}
-              onCancelEdit={() => {
-                setIsEditingReceipts(false);
-                setSelectedReceiptIds([]);
-              }}
-              onDeleteSelected={onDeleteSelected}
-            />
           </div>
         }
       />

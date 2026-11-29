@@ -472,13 +472,22 @@ export async function saveProject(
   }
 
   if (memberUserIds && savedId) {
-    await supabase.from("project_members").delete().eq("project_id", savedId);
+    const {
+      data: { user: currentUser },
+    } = await supabase.auth.getUser();
+    const { error: delErr } = await supabase
+      .from("project_members")
+      .delete()
+      .eq("project_id", savedId);
+    if (delErr) throw new Error(delErr.message);
+
     if (memberUserIds.length > 0) {
       const { error: memErr } = await supabase.from("project_members").insert(
         memberUserIds.map((uid) => ({
           project_id: savedId!,
           user_id: uid,
           member_role: "Anggota Tim",
+          assigned_by: currentUser?.id ?? null,
         })),
       );
       if (memErr) throw new Error(memErr.message);

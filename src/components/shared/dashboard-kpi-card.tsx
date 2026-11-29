@@ -25,6 +25,27 @@ export interface DashboardKpiCardProps {
   compactMobile?: boolean;
 }
 
+/** Menghasilkan kelas hover border & background semantik yang selaras dengan warna iconTone KPI */
+export function getKpiHoverClass(iconTone: string = ""): string {
+  if (iconTone.includes("amber") || iconTone.includes("yellow") || iconTone.includes("orange")) {
+    return "hover:border-amber-500/60 hover:bg-amber-500/[0.04] dark:hover:border-amber-500/50 dark:hover:bg-amber-500/[0.06]";
+  }
+  if (iconTone.includes("violet") || iconTone.includes("purple")) {
+    return "hover:border-violet-500/60 hover:bg-violet-500/[0.04] dark:hover:border-violet-500/50 dark:hover:bg-violet-500/[0.06]";
+  }
+  if (iconTone.includes("emerald") || iconTone.includes("green")) {
+    return "hover:border-emerald-500/60 hover:bg-emerald-500/[0.04] dark:hover:border-emerald-500/50 dark:hover:bg-emerald-500/[0.06]";
+  }
+  if (iconTone.includes("rose") || iconTone.includes("red")) {
+    return "hover:border-rose-500/60 hover:bg-rose-500/[0.04] dark:hover:border-rose-500/50 dark:hover:bg-rose-500/[0.06]";
+  }
+  if (iconTone.includes("sky") || iconTone.includes("cyan")) {
+    return "hover:border-sky-500/60 hover:bg-sky-500/[0.04] dark:hover:border-sky-500/50 dark:hover:bg-sky-500/[0.06]";
+  }
+  // Default primary blue
+  return "hover:border-primary/60 hover:bg-primary/[0.04] dark:hover:border-primary/50 dark:hover:bg-primary/[0.06]";
+}
+
 /** Mini Sparkline SVG rendering without external dependencies */
 function MiniSparkline({
   data,
@@ -130,15 +151,17 @@ export function KpiCard({
         : "var(--primary, #0B43C8)"
     : "var(--primary, #0B43C8)";
 
+  const hoverToneClass = getKpiHoverClass(iconTone);
+
   const content = (
     <Card
       data-slot="kpi-card"
       className={cn(
-        "rounded-2xl border-border/80 bg-card p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3 sm:gap-3.5 h-full transition-all duration-150",
+        "rounded-2xl border-border/80 bg-card p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3 sm:gap-3.5 h-full transition-all duration-200 group cursor-pointer",
         compactMobile
           ? "max-sm:px-3.5 max-sm:py-2.5 max-sm:gap-1.5"
           : "max-sm:p-3 max-sm:gap-2.5",
-        to && "group hover:border-primary/50 hover:bg-muted/15 cursor-pointer",
+        hoverToneClass,
         className,
       )}
     >

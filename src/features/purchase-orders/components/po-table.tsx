@@ -153,6 +153,18 @@ export function PoTable({
         )}
         controls={
           <div className="flex items-center gap-2.5 shrink-0 justify-end w-full sm:w-auto">
+            <SectionEditControls
+              hasItems={sortedOrders.length > 0}
+              isEditing={isEditing}
+              selectedCount={selectedPoIds.length}
+              onStartEdit={() => setIsEditing(true)}
+              onCancelEdit={() => {
+                setIsEditing(false);
+                setSelectedPoIds([]);
+              }}
+              onDeleteSelected={onDeleteSelected}
+            />
+
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               {statusFilter === "ALL" ? (
                 <ActionTooltip content={t("po:status_all", "Semua Status")}>
@@ -210,18 +222,6 @@ export function PoTable({
               }}
               defaultSortKey="date"
               defaultSortOrder="asc"
-            />
-
-            <SectionEditControls
-              hasItems={sortedOrders.length > 0}
-              isEditing={isEditing}
-              selectedCount={selectedPoIds.length}
-              onStartEdit={() => setIsEditing(true)}
-              onCancelEdit={() => {
-                setIsEditing(false);
-                setSelectedPoIds([]);
-              }}
-              onDeleteSelected={onDeleteSelected}
             />
 
             {mode === "admin" && onExportExcel && (

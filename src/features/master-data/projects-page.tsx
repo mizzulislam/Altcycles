@@ -56,7 +56,7 @@ export function ProjectsPage() {
       setProjects(prjData.projects);
       setMembers(prjData.members);
       setCustomers(csts.filter((c) => c.is_active));
-      setTeamUsers(users.filter((u) => u.is_active && u.role === "user"));
+      setTeamUsers(users.filter((u) => u.is_active));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal memuat proyek.");
     } finally {

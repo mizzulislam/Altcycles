@@ -173,6 +173,10 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
 
   async function handleSavePo(e: React.FormEvent) {
     e.preventDefault();
+    if (!projectId || !projectId.trim() || projectId === "__empty") {
+      toast.error("Silakan pilih proyek terkait terlebih dahulu.");
+      return;
+    }
     if (issueNow && draftTotal <= 0) {
       toast.error(
         "Purchase Order yang langsung diterbitkan wajib memiliki total nilai lebih dari Rp 0 (harga satuan > 0).",

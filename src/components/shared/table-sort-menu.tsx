@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDownIcon } from "lucide-react";
+import { ArrowUpDownIcon, CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import {
@@ -74,8 +74,8 @@ export function TableSortMenu<T extends string = string>({
   const updatePosition = React.useCallback(() => {
     if (!triggerRef.current) return null;
     const rect = triggerRef.current.getBoundingClientRect();
-    const menuWidth = 240;
-    const menuHeight = 240;
+    const menuWidth = 200;
+    const menuHeight = 220;
     const padding = 12;
 
     let left = rect.right - menuWidth;
@@ -185,17 +185,17 @@ export function TableSortMenu<T extends string = string>({
         createPortal(
           <div
             ref={menuRef}
-            style={{ top: coords.top, left: coords.left, width: 240 }}
+            style={{ top: coords.top, left: coords.left, width: 200 }}
             role="menu"
             aria-orientation="vertical"
             className={cn(
-              "fixed z-[99999] rounded-2xl border border-border bg-card p-1.5 shadow-xl shadow-black/10 select-none animate-in fade-in-0 zoom-in-95 duration-150 ease-out motion-reduce:animate-none",
+              "fixed z-[99999] w-[200px] min-w-[200px] rounded-xl border border-border/80 bg-popover text-popover-foreground p-1 shadow-xl duration-150 animate-in fade-in-0 zoom-in-95 ease-out select-none motion-reduce:animate-none",
               coords.isUpward ? "origin-bottom-right" : "origin-top-right",
             )}
           >
             {/* Opsi Kriteria / Kolom Urutan */}
-            <div className="px-3 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              {t("common:sort.field_title", "Urutkan Berdasarkan")}
+            <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+              {t("common:sort.field_title", "Kriteria Urutan")}
             </div>
             <div className="space-y-0.5">
               {options.map((opt) => {
@@ -212,22 +212,27 @@ export function TableSortMenu<T extends string = string>({
                       setIsOpen(false);
                     }}
                     className={cn(
-                      "w-full flex items-center justify-between px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer transition-colors text-left",
+                      "relative flex w-full min-w-0 cursor-pointer select-none items-center rounded-lg py-1.5 pl-2.5 pr-8 text-xs sm:text-sm leading-snug outline-none transition-colors text-left",
                       isSelected
-                        ? "bg-primary/15 text-primary font-semibold dark:text-sky-300"
+                        ? "bg-accent text-accent-foreground font-semibold"
                         : "text-foreground hover:bg-muted/70",
                     )}
                   >
                     <span className="truncate">{opt.label}</span>
+                    {isSelected && (
+                      <span className="absolute right-2 flex size-3.5 items-center justify-center text-primary">
+                        <CheckIcon className="size-4" />
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="h-px bg-border/70 my-1.5" />
+            <div className="h-px bg-border/70 my-1" />
 
             {/* Opsi Arah Urutan: Ascending / Descending */}
-            <div className="px-3 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
               {t("common:sort.order_title", "Arah Urutan")}
             </div>
             <div className="space-y-0.5">
@@ -240,13 +245,18 @@ export function TableSortMenu<T extends string = string>({
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer transition-colors text-left",
+                  "relative flex w-full min-w-0 cursor-pointer select-none items-center rounded-lg py-1.5 pl-2.5 pr-8 text-xs sm:text-sm leading-snug outline-none transition-colors text-left",
                   activeOrder === "asc"
-                    ? "bg-primary/15 text-primary font-semibold dark:text-sky-300"
+                    ? "bg-accent text-accent-foreground font-semibold"
                     : "text-foreground hover:bg-muted/70",
                 )}
               >
                 <span className="truncate">{resolvedAscLabel}</span>
+                {activeOrder === "asc" && (
+                  <span className="absolute right-2 flex size-3.5 items-center justify-center text-primary">
+                    <CheckIcon className="size-4" />
+                  </span>
+                )}
               </button>
 
               <button
@@ -258,13 +268,18 @@ export function TableSortMenu<T extends string = string>({
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer transition-colors text-left",
+                  "relative flex w-full min-w-0 cursor-pointer select-none items-center rounded-lg py-1.5 pl-2.5 pr-8 text-xs sm:text-sm leading-snug outline-none transition-colors text-left",
                   activeOrder === "desc"
-                    ? "bg-primary/15 text-primary font-semibold dark:text-sky-300"
+                    ? "bg-accent text-accent-foreground font-semibold"
                     : "text-foreground hover:bg-muted/70",
                 )}
               >
                 <span className="truncate">{resolvedDescLabel}</span>
+                {activeOrder === "desc" && (
+                  <span className="absolute right-2 flex size-3.5 items-center justify-center text-primary">
+                    <CheckIcon className="size-4" />
+                  </span>
+                )}
               </button>
             </div>
           </div>,

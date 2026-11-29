@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import {
@@ -182,6 +182,14 @@ export function PoCreateDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              {projects.length === 0 && (
+                <FieldDescription className="text-amber-500/90 dark:text-amber-400">
+                  {t(
+                    "po:modal_create.no_projects_hint",
+                    "Akun Anda belum ditugaskan ke proyek aktif. Pastikan penugasan tim proyek telah disimpan di portal Admin.",
+                  )}
+                </FieldDescription>
+              )}
             </Field>
 
             <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-muted/15 p-3.5">
@@ -191,9 +199,8 @@ export function PoCreateDialog({
                 </span>
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
-                  className="h-8 rounded-lg text-xs cursor-pointer"
+                  className="h-8 px-3 rounded-xl gap-1.5 font-semibold text-xs cursor-pointer shadow-2xs"
                   onClick={() =>
                     setFormItems((prev) => [
                       ...prev,
@@ -206,8 +213,8 @@ export function PoCreateDialog({
                     ])
                   }
                 >
-                  <PlusIcon className="size-3.5 mr-1" />
-                  {t("po:modal_create.btn_add_row", "Tambah Baris")}
+                  <PlusIcon className="size-3.5" />
+                  <span>{t("po:modal_create.btn_add_row", "Tambah Baris")}</span>
                 </Button>
               </div>
               <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-0.5 text-[11px] font-medium text-muted-foreground">

@@ -43,21 +43,6 @@ export function JournalsToolbarControls({
 
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      <TableSortMenu
-        options={[
-          { key: "date", label: t("accounting:journals.col_date", "Tanggal Transaksi") },
-          { key: "number", label: t("accounting:journals.col_number", "Nomor Bukti") },
-          { key: "description", label: t("accounting:journals.col_desc", "Keterangan") },
-        ]}
-        selectedKey={sortKey}
-        sortDirection={sortOrder}
-        onSortChange={(key, dir) => {
-          onSortChange(key as "date" | "number" | "description", dir);
-        }}
-        defaultKey="date"
-        defaultDirection="asc"
-      />
-
       {sortedJournals.length === 0 && !isEditMode ? null : !isEditMode ? (
         <ActionTooltip content={t("common:action.edit", "Edit")}>
           <Button
@@ -98,6 +83,21 @@ export function JournalsToolbarControls({
           </Button>
         </div>
       )}
+
+      <TableSortMenu
+        options={[
+          { key: "date", label: t("accounting:journals.col_date", "Tanggal Transaksi") },
+          { key: "number", label: t("accounting:journals.col_number", "Nomor Bukti") },
+          { key: "description", label: t("accounting:journals.col_desc", "Keterangan") },
+        ]}
+        selectedKey={sortKey}
+        sortDirection={sortOrder}
+        onSortChange={(key, dir) => {
+          onSortChange(key as "date" | "number" | "description", dir);
+        }}
+        defaultKey="date"
+        defaultDirection="asc"
+      />
 
       <ExportDownloadMenu
         label={t("common:action.export_download", "Unduh / Ekspor")}

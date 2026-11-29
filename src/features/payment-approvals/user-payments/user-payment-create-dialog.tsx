@@ -1,5 +1,7 @@
 import * as React from "react";
+import { FileTextIcon, InfoIcon, UploadCloudIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
+import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { ModalFooterAction } from "@/components/patterns";
 import { ChartTypeSwitcher } from "@/components/shared/dashboard-charts";
 import {
@@ -77,6 +79,7 @@ export function UserPaymentCreateDialog({
   const [budgetRemaining, setBudgetRemaining] = React.useState<number | null>(null);
   const [ackWarning, setAckWarning] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const localFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Initialize defaults when lists become available
   React.useEffect(() => {
@@ -102,6 +105,14 @@ export function UserPaymentCreateDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!projectId || projectId.trim() === "" || projectId === "__empty") {
+      toast.error("Wajib memilih proyek terkait terlebih dahulu.");
+      return;
+    }
+    if (!expenseAccountId || expenseAccountId.trim() === "") {
+      toast.error("Wajib memilih kategori pengeluaran terlebih dahulu.");
+      return;
+    }
     if (proofSource === "local") {
       if (!proofFile) {
         toast.error("Wajib memilih berkas lampiran bukti tagihan/invoice (PDF/JPG/PNG).");
@@ -241,9 +252,43 @@ export function UserPaymentCreateDialog({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                  {projects.length === 0 && (
+                    <FieldDescription className="text-amber-500/90 dark:text-amber-400">
+                      {t("approvals:modals.no_projects_hint")}
+                    </FieldDescription>
+                  )}
                 </Field>
                 <Field>
-                  <FieldLabel required>{t("approvals:modals.field_expense_category")}</FieldLabel>
+                  <div className="flex items-center gap-1.5 h-4">
+                    <FieldLabel required className="h-auto">
+                      {t("approvals:modals.field_expense_category")}
+                    </FieldLabel>
+                    {(() => {
+                      const selectedAcc = expenseAccounts.find(
+                        (a) => a.id === expenseAccountId,
+                      );
+                      if (!selectedAcc) return null;
+                      const { hint } = getFriendlyExpenseCategory(
+                        selectedAcc,
+                        t as (k: string) => string,
+                      );
+                      if (!hint) return null;
+                      return (
+                        <ActionTooltip
+                          content={t("approvals:modals.example_prefix", { hint })}
+                        >
+                          <span
+                            tabIndex={0}
+                            role="button"
+                            aria-label={t("approvals:modals.field_expense_category")}
+                            className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground hover:text-primary transition-colors cursor-pointer select-none"
+                          >
+                            <InfoIcon className="size-3.5" />
+                          </span>
+                        </ActionTooltip>
+                      );
+                    })()}
+                  </div>
                   <Select
                     value={expenseAccountId}
                     onValueChange={setExpenseAccountId}
@@ -267,19 +312,6 @@ export function UserPaymentCreateDialog({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  {(() => {
-                    const selectedAcc = expenseAccounts.find(
-                      (a) => a.id === expenseAccountId,
-                    );
-                    if (!selectedAcc) return null;
-                    return (
-                      <FieldDescription>
-                        {t("approvals:modals.example_prefix", {
-                          hint: getFriendlyExpenseCategory(selectedAcc, t as (k: string) => string).hint,
-                        })}
-                      </FieldDescription>
-                    );
-                  })()}
                 </Field>
               </div>
 
@@ -365,18 +397,69 @@ export function UserPaymentCreateDialog({
                 </div>
 
                 {proofSource === "local" ? (
-                  <>
-                    <Input
+                  <div className="space-y-2">
+                    <input
                       id="pa-file"
+                      ref={localFileInputRef}
                       type="file"
                       accept=".pdf,.png,.jpg,.jpeg"
-                      required={proofSource === "local"}
+                      className="hidden"
                       onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
                     />
+                    {proofFile ? (
+                      <div className="flex items-center justify-between p-3 rounded-xl border border-primary/35 dark:border-sky-500/40 bg-primary/5 dark:bg-sky-950/20 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileTextIcon className="size-5 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground truncate">
+                              {proofFile.name}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {(proofFile.size / 1024).toFixed(1)} KB • {proofFile.type || "Dokumen"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => localFileInputRef.current?.click()}
+                            className="text-xs h-8 rounded-xl shrink-0 cursor-pointer"
+                          >
+                            {t("approvals:modals.proof_gdrive_change")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setProofFile(null);
+                              if (localFileInputRef.current) localFileInputRef.current.value = "";
+                            }}
+                            className="size-8 rounded-lg text-muted-foreground hover:text-destructive cursor-pointer"
+                            title="Hapus berkas"
+                          >
+                            <XIcon className="size-4" />
+                            <span className="sr-only">Hapus berkas</span>
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => localFileInputRef.current?.click()}
+                        className="w-full h-11 rounded-xl border-dashed border-2 border-primary/40 dark:border-sky-500/40 flex items-center justify-center gap-2 text-xs font-semibold hover:bg-primary/5 dark:hover:bg-sky-950/20 cursor-pointer"
+                      >
+                        <UploadCloudIcon className="size-4 text-primary shrink-0" />
+                        <span>Pilih Berkas Bukti (PDF, PNG, JPG maks. 5MB)</span>
+                      </Button>
+                    )}
                     <FieldDescription>
                       {t("approvals:modals.proof_local_hint")}
                     </FieldDescription>
-                  </>
+                  </div>
                 ) : (
                   <div className="space-y-2">
                     {gdriveProof ? (
@@ -397,15 +480,28 @@ export function UserPaymentCreateDialog({
                             </a>
                           </div>
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setDrivePickerOpen(true)}
-                          className="text-xs h-8 rounded-xl shrink-0"
-                        >
-                          {t("approvals:modals.proof_gdrive_change")}
-                        </Button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDrivePickerOpen(true)}
+                            className="text-xs h-8 rounded-xl shrink-0 cursor-pointer"
+                          >
+                            {t("approvals:modals.proof_gdrive_change")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setGdriveProof(null)}
+                            className="size-8 rounded-lg text-muted-foreground hover:text-destructive cursor-pointer"
+                            title="Hapus tautan Google Drive"
+                          >
+                            <XIcon className="size-4" />
+                            <span className="sr-only">Hapus tautan Google Drive</span>
+                          </Button>
+                        </div>
                       </div>
                     ) : (
                       <Button

@@ -110,6 +110,18 @@ export function InvoicingTable({
         headerClassName="px-6 py-4 border-b border-border/70 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         controls={
           <div className="flex items-center gap-2.5 shrink-0 justify-end w-full sm:w-auto">
+            <SectionEditControls
+              hasItems={sortedInvoices.length > 0}
+              isEditing={isEditingInvoices}
+              selectedCount={selectedInvoiceIds.length}
+              onStartEdit={() => setIsEditingInvoices(true)}
+              onCancelEdit={() => {
+                setIsEditingInvoices(false);
+                setSelectedInvoiceIds([]);
+              }}
+              onDeleteSelected={onDeleteSelected}
+            />
+
             <Select value={invoiceStatusFilter} onValueChange={setInvoiceStatusFilter}>
               {invoiceStatusFilter === "all" ? (
                 <ActionTooltip content={t("common:status.all", "Semua Status")}>
@@ -157,18 +169,6 @@ export function InvoicingTable({
               }}
               defaultSortKey="date"
               defaultSortOrder="asc"
-            />
-
-            <SectionEditControls
-              hasItems={sortedInvoices.length > 0}
-              isEditing={isEditingInvoices}
-              selectedCount={selectedInvoiceIds.length}
-              onStartEdit={() => setIsEditingInvoices(true)}
-              onCancelEdit={() => {
-                setIsEditingInvoices(false);
-                setSelectedInvoiceIds([]);
-              }}
-              onDeleteSelected={onDeleteSelected}
             />
 
             {onExportExcel && (

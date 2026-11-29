@@ -105,21 +105,6 @@ export function PeriodClosingTable({
         headerClassName="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 px-6 py-4"
         controls={
           <div className="flex flex-wrap items-center gap-2">
-            <TableSortMenu
-              options={[
-                { key: "date", label: t("accounting:journals.col_date", "Tanggal") },
-              ]}
-              selectedKey="date"
-              sortDirection={sortOrder}
-              onSortChange={(_, dir) => {
-                if (dir !== sortOrder && onToggleSortOrder) {
-                  onToggleSortOrder();
-                }
-              }}
-              defaultKey="date"
-              defaultDirection="asc"
-            />
-
             {!isEditMode ? (
               <ActionTooltip content={t("common:action.edit", "Edit")}>
                 <Button
@@ -162,6 +147,21 @@ export function PeriodClosingTable({
                 </Button>
               </div>
             )}
+
+            <TableSortMenu
+              options={[
+                { key: "date", label: t("accounting:journals.col_date", "Tanggal") },
+              ]}
+              selectedKey="date"
+              sortDirection={sortOrder}
+              onSortChange={(_, dir) => {
+                if (dir !== sortOrder && onToggleSortOrder) {
+                  onToggleSortOrder();
+                }
+              }}
+              defaultKey="date"
+              defaultDirection="asc"
+            />
 
             {onOpenReversing && (
               <ActionTooltip content={t("accounting:closing.btn_optional_reversing", "Jurnal Pembalik Opsional")}>

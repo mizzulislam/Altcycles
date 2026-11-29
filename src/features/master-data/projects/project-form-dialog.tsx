@@ -1,5 +1,7 @@
 import * as React from "react";
+import { InfoIcon } from "lucide-react";
 import { toast } from "sonner";
+import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { ModalFooterAction } from "@/components/patterns";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -10,11 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -233,9 +232,23 @@ export function ProjectFormDialog({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="prj-terms" required>
-                  {t("projects:modal.field_milestones_count", "Jumlah Termin")}
-                </FieldLabel>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel htmlFor="prj-terms" required>
+                    {t("projects:modal.field_milestones_count", "Jumlah Termin")}
+                  </FieldLabel>
+                  <ActionTooltip
+                    content={`${t("projects:modal.field_revenue_method", "Metode Pengakuan Pendapatan")}: ${getLocalizedRevenueMethod(previewMethod, (language ?? "id") as "id" | "en")}`}
+                  >
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={t("projects:modal.field_revenue_method", "Metode Pengakuan Pendapatan")}
+                      className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center rounded-sm transition-colors cursor-pointer"
+                    >
+                      <InfoIcon className="size-3.5" />
+                    </button>
+                  </ActionTooltip>
+                </div>
                 <NumberInput
                   id="prj-terms"
                   allowDecimal={false}
@@ -245,9 +258,6 @@ export function ProjectFormDialog({
                   value={termCount}
                   onValueChange={setTermCount}
                 />
-                <FieldDescription>
-                  {t("projects:modal.field_revenue_method", "Metode Pendapatan")}: {getLocalizedRevenueMethod(previewMethod, (language ?? "id") as "id" | "en")}
-                </FieldDescription>
               </Field>
             </div>
 
@@ -297,14 +307,14 @@ export function ProjectFormDialog({
               </Select>
             </Field>
 
-            <FieldSet className="rounded-xl border border-border/70 bg-muted/25 dark:bg-[var(--field-bg)] p-4 space-y-3">
-              <div>
-                <FieldLegend className="text-xs font-semibold text-foreground">
-                  {t("projects:modal.team_assignment_title", "Penugasan Anggota Tim")}
-                </FieldLegend>
-                <FieldDescription className="text-[11px]">
-                  {t("projects:modal.team_assignment_desc", "Pilih anggota tim yang dapat mengakses dan mencatat beban pada proyek ini.")}
-                </FieldDescription>
+            <div className="rounded-xl border border-border/70 bg-muted/25 dark:bg-[var(--field-bg)] p-4 space-y-3">
+              <div className="space-y-1">
+                <h4 className="text-xs font-semibold text-foreground leading-none">
+                  {t("projects:modal.team_assignment_title", "Penugasan Tim Proyek")}
+                </h4>
+                <p className="text-[11px] text-muted-foreground leading-normal">
+                  {t("projects:modal.team_assignment_desc", "Pilih anggota tim internal yang bertugas pada proyek ini.")}
+                </p>
               </div>
               {teamUsers.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -327,7 +337,7 @@ export function ProjectFormDialog({
                   ))}
                 </div>
               )}
-            </FieldSet>
+            </div>
 
             <Field>
               <FieldLabel htmlFor="prj-desc">

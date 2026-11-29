@@ -194,9 +194,9 @@ export function ActionTooltip({
               left: `${coords.left}px`,
             }}
             className={cn(
-              "fixed pointer-events-none z-[9999] max-w-xs sm:max-w-md truncate",
-              "rounded-full bg-popover text-popover-foreground border border-border shadow-xl",
-              "px-3.5 py-1.5 text-xs font-bold tracking-tight leading-none",
+              "fixed pointer-events-none z-[9999] max-w-none whitespace-nowrap",
+              "rounded-xl bg-popover text-popover-foreground border border-border/80 shadow-xl",
+              "px-3.5 py-1.5 text-xs font-medium leading-none text-left",
               "animate-in fade-in zoom-in-95 duration-150",
               getTransformClasses(),
               className,

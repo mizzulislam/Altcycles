@@ -29,11 +29,9 @@ import { CardHeaderWithInfo } from "@/components/shared/card-header-with-info";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/empty";
 import { SectionLoader } from "@/components/ui/loader";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
@@ -430,6 +428,21 @@ export function BudgetPage({ mode }: { mode: "user" | "admin" }) {
           description={t("budgeting:common.card_desc")}
           controls={
             <div className="flex items-center gap-2 shrink-0 justify-end w-full sm:w-auto">
+              {mode === "admin" && (
+                <ActionTooltip content={t("common:action.edit", "Edit")}>
+                  <Button
+                    type="button"
+                    variant="toolbar"
+                    size="icon"
+                    onClick={() => openBudgetEditor(true)}
+                    className={TOOLBAR_BUTTON_CLASS}
+                    aria-label={t("common:action.edit", "Edit")}
+                  >
+                    <PencilIcon className="size-4 text-primary-foreground shrink-0" />
+                    <span className="sr-only">{t("common:action.edit", "Edit")}</span>
+                  </Button>
+                </ActionTooltip>
+              )}
               <TableSortMenu
                 options={[
                   { key: "code", label: t("budgeting:common.col_account", "Akun") },
@@ -446,21 +459,6 @@ export function BudgetPage({ mode }: { mode: "user" | "admin" }) {
                 defaultKey="code"
                 defaultDirection="asc"
               />
-              {mode === "admin" && (
-                <ActionTooltip content={t("common:action.edit", "Edit")}>
-                  <Button
-                    type="button"
-                    variant="toolbar"
-                    size="icon"
-                    onClick={() => openBudgetEditor(true)}
-                    className={TOOLBAR_BUTTON_CLASS}
-                    aria-label={t("common:action.edit", "Edit")}
-                  >
-                    <PencilIcon className="size-4 text-primary-foreground shrink-0" />
-                    <span className="sr-only">{t("common:action.edit", "Edit")}</span>
-                  </Button>
-                </ActionTooltip>
-              )}
               {mode === "admin" && selectedProjectId && (
                 <>
                   <ExportDownloadMenu
@@ -678,45 +676,26 @@ export function BudgetPage({ mode }: { mode: "user" | "admin" }) {
                 </div>
               </div>
 
-              {isEditSource ? (
-                <DialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between w-full gap-3 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleResetAllocations}
-                    className="h-9 gap-1.5 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer text-xs sm:text-sm font-semibold"
-                  >
-                    <RotateCcwIcon className="size-3.5" />
-                    <span>{t("budgeting:modal_editor.btn_reset")}</span>
-                  </Button>
-                  <div className="flex items-center gap-2.5">
+              <ModalFooterAction
+                className="pt-2"
+                onCancel={() => setEditOpen(false)}
+                cancelLabel={t("budgeting:modal_editor.btn_cancel")}
+                submitLabel={t("budgeting:modal_editor.btn_save")}
+                saving={saving}
+                extraActions={
+                  isEditSource ? (
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setEditOpen(false)}
-                      className="h-9 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                      onClick={handleResetAllocations}
+                      className="h-9 gap-1.5 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer text-xs sm:text-sm font-semibold"
                     >
-                      {t("budgeting:modal_editor.btn_cancel")}
+                      <RotateCcwIcon className="size-3.5" />
+                      <span>{t("budgeting:modal_editor.btn_reset")}</span>
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={saving}
-                      className="h-9 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
-                    >
-                      {saving ? <Spinner data-icon="inline-start" /> : null}
-                      <span>{t("budgeting:modal_editor.btn_save")}</span>
-                    </Button>
-                  </div>
-                </DialogFooter>
-              ) : (
-                <ModalFooterAction
-                  className="pt-2"
-                  onCancel={() => setEditOpen(false)}
-                  cancelLabel={t("budgeting:modal_editor.btn_cancel")}
-                  submitLabel={t("budgeting:modal_editor.btn_save")}
-                  saving={saving}
-                />
-              )}
+                  ) : null
+                }
+              />
             </FieldGroup>
           </form>
         </DialogContent>

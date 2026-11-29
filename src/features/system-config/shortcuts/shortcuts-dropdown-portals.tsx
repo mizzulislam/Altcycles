@@ -162,36 +162,49 @@ export function ShortcutsDropdownPortals({
                 position: "fixed",
                 top: `${sortCoords.top}px`,
                 left: `${sortCoords.left}px`,
-                width: "220px",
+                width: "200px",
               }}
-              className="z-[99999] rounded-2xl border border-border/80 bg-card p-1.5 shadow-xl flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-100"
+              role="menu"
+              aria-orientation="vertical"
+              className="z-[99999] w-[200px] min-w-[200px] rounded-xl border border-border/80 bg-popover text-popover-foreground p-1 shadow-xl flex flex-col gap-0.5 duration-150 animate-in fade-in-0 zoom-in-95 ease-out select-none motion-reduce:animate-none"
             >
+              <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                {t("common:sort.field_title", "Kriteria Urutan")}
+              </div>
               {([
                 { value: "default", label: "Urutan Bawaan" },
                 { value: "name_asc", label: t("shortcuts.sort_name_asc", "Nama Aksi (A - Z)") },
                 { value: "name_desc", label: t("shortcuts.sort_name_desc", "Nama Aksi (Z - A)") },
                 { value: "group", label: t("shortcuts.sort_group", "Grup & Modul") },
                 { value: "status", label: t("shortcuts.sort_status", "Status Pintasan") },
-              ] as Array<{ value: ShortcutSortOption; label: string }>).map((opt) => (
-                <Button
-                  key={opt.value}
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setSortBy(opt.value);
-                    setSortMenuOpen(false);
-                  }}
-                  className={cn(
-                    "flex items-center justify-between w-full px-3 py-2 h-auto rounded-xl text-xs font-medium transition-colors cursor-pointer text-left",
-                    sortBy === opt.value
-                      ? "bg-primary/10 text-primary font-semibold"
-                      : "text-foreground hover:bg-muted/50",
-                  )}
-                >
-                  <span>{opt.label}</span>
-                  {sortBy === opt.value && <CheckIcon className="size-3.5 text-primary" />}
-                </Button>
-              ))}
+              ] as Array<{ value: ShortcutSortOption; label: string }>).map((opt) => {
+                const isSelected = sortBy === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setSortBy(opt.value);
+                      setSortMenuOpen(false);
+                    }}
+                    className={cn(
+                      "relative flex w-full min-w-0 cursor-pointer select-none items-center rounded-lg py-1.5 pl-2.5 pr-8 text-xs sm:text-sm leading-snug outline-none transition-colors text-left",
+                      isSelected
+                        ? "bg-accent text-accent-foreground font-semibold"
+                        : "text-foreground hover:bg-muted/70",
+                    )}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && (
+                      <span className="absolute right-2 flex size-3.5 items-center justify-center text-primary">
+                        <CheckIcon className="size-4" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>,
             document.body,
           )

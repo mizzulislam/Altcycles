@@ -116,6 +116,46 @@ export function ProjectsTable({
               onChange={onSearchChange}
               containerClassName="w-full sm:w-56"
             />
+
+            {!isEditMode ? (
+              <ActionTooltip content={t("action.edit", "Edit")}>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="icon"
+                  onClick={onToggleEditMode}
+                  disabled={filteredProjects.length === 0}
+                  className={cn(TOOLBAR_BUTTON_CLASS, "disabled:opacity-50")}
+                  aria-label={t("action.edit", "Edit")}
+                >
+                  <PencilIcon className="size-4 text-primary-foreground shrink-0" />
+                  <span className="sr-only">{t("action.edit", "Edit")}</span>
+                </Button>
+              </ActionTooltip>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onToggleEditMode}
+                  className="h-9 rounded-xl text-xs font-medium cursor-pointer"
+                >
+                  {t("action.cancel", "Batal")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => onDeleteTarget(selectedProjectIds)}
+                  disabled={selectedProjectIds.length === 0}
+                  className="h-9 rounded-xl text-xs font-medium cursor-pointer"
+                >
+                  {t("action.delete", "Hapus")} ({selectedProjectIds.length})
+                </Button>
+              </div>
+            )}
+
             <Select value={statusFilter} onValueChange={onStatusFilterChange}>
               {statusFilter === "all" ? (
                 <ActionTooltip content={t("status.all", "Semua Status")}>
@@ -164,45 +204,6 @@ export function ProjectsTable({
               defaultSortKey="start_date"
               defaultSortOrder="asc"
             />
-
-            {!isEditMode ? (
-              <ActionTooltip content={t("action.edit", "Edit")}>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="icon"
-                  onClick={onToggleEditMode}
-                  disabled={filteredProjects.length === 0}
-                  className={cn(TOOLBAR_BUTTON_CLASS, "disabled:opacity-50")}
-                  aria-label={t("action.edit", "Edit")}
-                >
-                  <PencilIcon className="size-4 text-primary-foreground shrink-0" />
-                  <span className="sr-only">{t("action.edit", "Edit")}</span>
-                </Button>
-              </ActionTooltip>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onToggleEditMode}
-                  className="h-9 rounded-xl text-xs font-medium cursor-pointer"
-                >
-                  {t("action.cancel", "Batal")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => onDeleteTarget(selectedProjectIds)}
-                  disabled={selectedProjectIds.length === 0}
-                  className="h-9 rounded-xl text-xs font-medium cursor-pointer"
-                >
-                  {t("action.delete", "Hapus")} ({selectedProjectIds.length})
-                </Button>
-              </div>
-            )}
 
             <ExportDownloadMenu
               label={t("common:action.export_download", "Unduh / Ekspor")}

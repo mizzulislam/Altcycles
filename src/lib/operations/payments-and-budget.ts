@@ -84,6 +84,10 @@ export async function createAndSubmitPaymentRequest(input: {
 
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  if (!input.projectId || !input.projectId.trim()) {
+    throw new Error("Wajib memilih proyek terkait sebelum mengajukan pembayaran.");
+  }
+
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
     const now = new Date().toISOString();
@@ -96,7 +100,7 @@ export async function createAndSubmitPaymentRequest(input: {
       recipient_name: input.recipientName.trim(),
       recipient_bank_info: input.recipientBankInfo.trim() || null,
       amount: roundRupiah(input.amount),
-      project_id: input.projectId,
+      project_id: input.projectId.trim(),
       expense_account_id: input.expenseAccountId,
       po_id: input.poId || null,
       status: "submitted",
@@ -158,7 +162,7 @@ export async function createAndSubmitPaymentRequest(input: {
       recipient_name: input.recipientName.trim(),
       recipient_bank_info: input.recipientBankInfo.trim() || null,
       amount: roundRupiah(input.amount),
-      project_id: input.projectId,
+      project_id: input.projectId.trim(),
       expense_account_id: input.expenseAccountId,
       po_id: input.poId || null,
       status: "draft",

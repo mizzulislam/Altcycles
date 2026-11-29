@@ -6,6 +6,7 @@ import {
   setDemoCurrentUser,
   switchActiveRole,
 } from "@/lib/data-service";
+import { invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import {
   IDLE_TIMEOUT_MINUTES,
   isDemoMode,
@@ -493,6 +494,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const availableRoles = React.useMemo<UserRole[]>(() => {
     if (!profile) return [];
     if (profile.roles && profile.roles.length > 0) {
+      if (profile.role === "super_admin" || profile.roles.includes("super_admin")) {
+        return ["super_admin", "admin", "user"];
+      }
+      if (profile.role === "admin" || profile.roles.includes("admin")) {
+        return Array.from(new Set([...profile.roles, "admin", "user"]));
+      }
       return profile.roles;
     }
     if (profile.role === "super_admin") return ["super_admin", "admin", "user"];
@@ -554,6 +561,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     writeTabRoleToSession(targetRole);
     setTabRole(targetRole);
     const updated = await switchActiveRole(targetRole);
+    invalidateAndNotifyDataChange("auth:role_switch");
     setProfile(updated);
   }, []);
 

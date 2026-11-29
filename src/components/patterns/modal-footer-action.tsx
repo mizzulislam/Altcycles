@@ -46,15 +46,17 @@ export function ModalFooterAction({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 w-full pt-2",
+        "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 w-full pt-2",
         className,
       )}
     >
-      <div className="flex items-center gap-2 empty:hidden">
-        {extraActions}
-      </div>
+      {extraActions ? (
+        <div className="flex items-center gap-2 mr-auto w-full sm:w-auto">
+          {extraActions}
+        </div>
+      ) : null}
 
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 w-full sm:w-auto">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 w-full sm:w-auto sm:ml-auto">
         {showCancel && (
           <Button
             type="button"

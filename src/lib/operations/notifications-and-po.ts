@@ -145,6 +145,10 @@ export async function createPurchaseOrder(input: {
     );
   }
 
+  if (!input.projectId || !input.projectId.trim()) {
+    throw new Error("Wajib memilih proyek terkait sebelum membuat Purchase Order.");
+  }
+
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
     const now = new Date().toISOString();
@@ -153,7 +157,7 @@ export async function createPurchaseOrder(input: {
       po_number: nextDemoDocNumber("POP", input.poDate),
       po_date: input.poDate,
       vendor_id: input.vendorId,
-      project_id: input.projectId,
+      project_id: input.projectId.trim(),
       subtotal,
       tax_amount: 0,
       total_amount: subtotal,
@@ -197,7 +201,7 @@ export async function createPurchaseOrder(input: {
       po_number: poNumber,
       po_date: input.poDate,
       vendor_id: input.vendorId,
-      project_id: input.projectId,
+      project_id: input.projectId.trim(),
       subtotal,
       tax_amount: 0,
       total_amount: subtotal,
