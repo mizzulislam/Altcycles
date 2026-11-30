@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { downloadCsvFile } from "@/lib/csv-exporter";
 import { downloadExcelSheet } from "@/lib/excel-exporter";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { renderSuperAdminDashboardChartsToPng } from "@/lib/pdf/dashboard-chart-renderer-extended";
 import { getCompanyProfile } from "@/lib/data-service";
 import { formatDateTimeID } from "@/lib/formatters";
 import type { DashboardPeriodPreset } from "@/components/shared/dashboard-period-filter";
@@ -23,6 +24,18 @@ export interface SuperAdminDashboardExportContext {
   periodFilter: DashboardPeriodPreset;
   t: (key: string, fallback: string) => string;
   language: "id" | "en";
+  auditDailyData?: Array<{
+    label: string;
+    values: { insert: number; update: number; delete: number };
+  }>;
+  auditEntityData?: Array<{
+    label: string;
+    values: { insert: number; update: number; delete: number };
+  }>;
+  totalInserts?: number;
+  totalUpdates?: number;
+  totalDeletes?: number;
+  roleCompositionSlices?: Array<{ label: string; value: number }>;
 }
 
 export async function exportSuperAdminExcel(ctx: SuperAdminDashboardExportContext): Promise<void> {
@@ -144,7 +157,36 @@ export function exportSuperAdminCsv(ctx: SuperAdminDashboardExportContext): void
 }
 
 export async function exportSuperAdminPdf(ctx: SuperAdminDashboardExportContext): Promise<void> {
-  const { profiles, activeUsers, company, accounts, allLogs, recentLogs, coaCompositionSlices, periodFilter, t, language } = ctx;
+  const {
+    profiles,
+    activeUsers,
+    company,
+    accounts,
+    allLogs,
+    recentLogs,
+    coaCompositionSlices,
+    periodFilter,
+    t,
+    language,
+    auditDailyData = [],
+    auditEntityData = [],
+    totalInserts = 0,
+    totalUpdates = 0,
+    totalDeletes = 0,
+    roleCompositionSlices = [],
+  } = ctx;
+
+  const chartAttachments = await renderSuperAdminDashboardChartsToPng({
+    auditDailyData,
+    auditEntityData,
+    totalInserts,
+    totalUpdates,
+    totalDeletes,
+    roleCompositionSlices,
+    coaCompositionSlices,
+    language,
+  });
+
   const comp = await getCompanyProfile();
   const bytes = await generateDocumentPdf({
     orientation: "landscape",
@@ -200,6 +242,7 @@ export async function exportSuperAdminPdf(ctx: SuperAdminDashboardExportContext)
         ],
       },
     ],
+    chartAttachments,
     rightSignatureLabel: "Penanggung Jawab Administrasi Sistem,",
     rightSignatureName: `${comp.signer_name} - ${comp.signer_title}`,
   });

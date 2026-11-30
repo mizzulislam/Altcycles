@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { resubmitRejectedPaymentRequest } from "@/lib/operations-service";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import type { PaymentRequestRow } from "@/types/database.types";
 
 export interface UserPaymentReviseDialogProps {
@@ -46,6 +47,14 @@ export function UserPaymentReviseDialog({
   async function handleResubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!target) return;
+    if (!purpose || !purpose.trim()) {
+      toast.error("Wajib mengisi keperluan pembayaran.");
+      return;
+    }
+    if (!amount || amount <= 0) {
+      toast.error("Nominal pembayaran harus lebih besar dari Rp0.");
+      return;
+    }
     setSubmitting(true);
     try {
       await resubmitRejectedPaymentRequest({
@@ -64,9 +73,10 @@ export function UserPaymentReviseDialog({
       await onSuccess();
     } catch (err) {
       toast.error(
-        err instanceof Error
-          ? err.message
-          : t("approvals:submit_error", { defaultValue: "Gagal mengajukan ulang." }),
+        formatFriendlyErrorMessage(
+          err,
+          t("approvals:submit_error", { defaultValue: "Gagal mengajukan ulang." }),
+        ),
       );
     } finally {
       setSubmitting(false);

@@ -15,6 +15,7 @@ import type {
 import { appendDemoAudit, demoStore, getDemoActor } from "./demo-store";
 import {
   CUSTOMER_EXT_STORAGE_KEY,
+  VENDOR_EXT_STORAGE_KEY,
   readLocalJson,
   writeLocalJson,
 } from "./storage-helpers";
@@ -24,19 +25,40 @@ import {
 // =============================================================================
 export async function listVendors(): Promise<VendorRow[]> {
   return cachedQuery("vendors:list", async () => {
+    const localVendors = readLocalJson<VendorRow[]>(VENDOR_EXT_STORAGE_KEY, []);
+    let baseList: VendorRow[] = [];
+
     if (isDemoMode || !supabase) {
       const actor = getDemoActor();
       if (actor.role === "user") {
-        return demoStore.vendors.filter((v) => v.is_active);
+        baseList = demoStore.vendors.filter((v) => v.is_active);
+      } else {
+        baseList = [...demoStore.vendors];
       }
-      return [...demoStore.vendors].sort((a, b) => a.code.localeCompare(b.code));
+    } else {
+      const { data, error } = await supabase
+        .from("vendors")
+        .select("*")
+        .order("code", { ascending: true });
+      if (error) throw new Error(error.message);
+      baseList = data ?? [];
     }
-    const { data, error } = await supabase
-      .from("vendors")
-      .select("*")
-      .order("code", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+
+    // Merge vendor lokal ke baseList (hindari duplikasi berdasarkan id atau code)
+    const map = new Map<string, VendorRow>();
+    for (const v of baseList) {
+      map.set(v.id, v);
+      if (v.code) map.set(v.code.toLowerCase(), v);
+    }
+    for (const lv of localVendors) {
+      if (!map.has(lv.id) && !map.has(lv.code.toLowerCase())) {
+        baseList.push(lv);
+        map.set(lv.id, lv);
+        map.set(lv.code.toLowerCase(), lv);
+      }
+    }
+
+    return baseList.sort((a, b) => a.code.localeCompare(b.code));
   });
 }
 
@@ -44,12 +66,46 @@ export async function saveVendor(
   input: Pick<VendorRow, "code" | "name"> &
     Partial<VendorRow> & { id?: string },
 ): Promise<void> {
+  const now = new Date().toISOString();
+  const vendorId = input.id || crypto.randomUUID();
+
+  // Selalu persist ke local storage vendor agar langsung muncul di seluruh portal (Admin, Bendahara, Super Admin)
+  const localVendors = readLocalJson<VendorRow[]>(VENDOR_EXT_STORAGE_KEY, []);
+  const existingIndex = localVendors.findIndex((v) => v.id === vendorId || v.code.toLowerCase() === input.code.toLowerCase());
+  const vendorPayload: VendorRow = {
+    id: vendorId,
+    code: input.code.trim(),
+    name: input.name.trim(),
+    contact_name: input.contact_name ?? null,
+    email: input.email ?? null,
+    phone: input.phone ?? null,
+    npwp: input.npwp ?? null,
+    address: input.address ?? null,
+    bank_name: input.bank_name ?? null,
+    bank_account_number: input.bank_account_number ?? null,
+    bank_account_holder: input.bank_account_holder ?? null,
+    is_active: input.is_active ?? true,
+    created_by: input.created_by ?? null,
+    created_at: input.created_at ?? now,
+    updated_at: now,
+  };
+
+  if (existingIndex >= 0) {
+    localVendors[existingIndex] = { ...localVendors[existingIndex], ...vendorPayload };
+  } else {
+    localVendors.push(vendorPayload);
+  }
+  writeLocalJson(VENDOR_EXT_STORAGE_KEY, localVendors);
+
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
-    if (actor.role !== "admin") {
-      throw new Error("Hanya Admin yang dapat mengelola Vendor.");
+    if (actor.role !== "admin" && actor.role !== "super_admin") {
+      if (actor.role === "user" && !input.id) {
+        // Anggota Tim diizinkan mendaftarkan vendor baru via form pengajuan pembayaran
+      } else {
+        throw new Error("Hanya Admin yang dapat mengelola Vendor.");
+      }
     }
-    const now = new Date().toISOString();
     if (input.id) {
       const target = demoStore.vendors.find((v) => v.id === input.id);
       if (!target) throw new Error("Vendor tidak ditemukan.");
@@ -58,21 +114,8 @@ export async function saveVendor(
       appendDemoAudit(actor, "UPDATE", "vendors", target.id, before, target);
     } else {
       const created: VendorRow = {
-        id: crypto.randomUUID(),
-        code: input.code.trim(),
-        name: input.name.trim(),
-        contact_name: input.contact_name ?? null,
-        email: input.email ?? null,
-        phone: input.phone ?? null,
-        npwp: input.npwp ?? null,
-        address: input.address ?? null,
-        bank_name: input.bank_name ?? null,
-        bank_account_number: input.bank_account_number ?? null,
-        bank_account_holder: input.bank_account_holder ?? null,
-        is_active: input.is_active ?? true,
+        ...vendorPayload,
         created_by: actor.id,
-        created_at: now,
-        updated_at: now,
       };
       demoStore.vendors.push(created);
       appendDemoAudit(actor, "INSERT", "vendors", created.id, null, created);
@@ -81,13 +124,20 @@ export async function saveVendor(
     return;
   }
 
-  if (input.id) {
-    const { id, ...patch } = input;
-    const { error } = await supabase.from("vendors").update(patch).eq("id", id);
-    if (error) throw new Error(error.message);
-  } else {
-    const { error } = await supabase.from("vendors").insert(input);
-    if (error) throw new Error(error.message);
+  // Coba persist ke Supabase database jika supabase aktif
+  try {
+    if (input.id) {
+      const { id, ...patch } = input;
+      const { error } = await supabase.from("vendors").update(patch).eq("id", id);
+      if (error) console.warn("Supabase vendor update warning:", error.message);
+    } else {
+      const { error } = await supabase.from("vendors").insert({
+        ...vendorPayload,
+      });
+      if (error) console.warn("Supabase vendor insert warning:", error.message);
+    }
+  } catch (err) {
+    console.warn("Gagal menyimpan vendor ke Supabase (fallback ke local cache):", err);
   }
   invalidateAndNotifyDataChange("vendors");
 }

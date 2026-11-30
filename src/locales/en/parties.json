@@ -32,6 +32,7 @@
     "modal_address": "Full Address",
     "modal_status_active": "Vendor Active Status",
     "modal_btn_save": "Save Vendor",
+    "select_placeholder": "Select Vendor / Partner...",
     "toast_saved": "Vendor data successfully saved.",
     "toast_deleted": "Vendor \"{{name}}\" ({{code}}) successfully deleted.",
     "empty_title": "No Vendor Data Yet",

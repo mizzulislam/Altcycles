@@ -17,4 +17,5 @@ export * from "./pdf/pdf-download";
 export * from "./pdf/specs/transaction-specs";
 export * from "./pdf/specs/accounting-specs";
 export * from "./pdf/spk-charter-pdf";
+export * from "./pdf/pdf-attachment-merger";
 export * from "./pdf/pdf-engine";

@@ -40,6 +40,7 @@ import { downloadExcelSheet } from "@/lib/excel-exporter";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
 import { formatRupiah } from "@/lib/formatters";
 import { getLocalizedCatalogProduct } from "@/lib/glossary";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import type { ServiceProductRow } from "@/types/database.types";
 
 export interface ProductServiceTabContentProps {
@@ -80,7 +81,10 @@ export function ProductServiceTabContent({
       await onReload();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : t("parties:products.toast_save_error", "Gagal menyimpan produk/layanan."),
+        formatFriendlyErrorMessage(
+          err,
+          t("parties:products.toast_save_error", "Gagal menyimpan produk/layanan."),
+        ),
       );
     }
   }
@@ -258,9 +262,9 @@ export function ProductServiceTabContent({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/20 hover:bg-muted/20">
-                <TableHead className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-semibold whitespace-nowrap w-[90px]">{t("parties:products.col_code", "Kode")}</TableHead>
+                <TableHead className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-semibold whitespace-nowrap min-w-[105px] w-[110px]">{t("parties:products.col_code", "Kode")}</TableHead>
                 <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap w-[200px] max-w-[210px]">{t("parties:products.col_name", "Nama Layanan / Produk")}</TableHead>
-                <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap w-[130px]">{t("parties:products.col_category", "Kategori")}</TableHead>
+                <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap w-[110px] max-w-[115px]">{t("parties:products.col_category", "Kategori")}</TableHead>
                 <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap">{t("parties:products.col_desc", "Deskripsi")}</TableHead>
                 <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap min-w-[140px] max-sm:min-w-[110px] w-[140px]">{t("parties:products.col_base_rate", "Tarif Dasar")}</TableHead>
                 <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap w-[90px]">{t("parties:products.col_status", "Status")}</TableHead>
@@ -289,13 +293,13 @@ export function ProductServiceTabContent({
                   const loc = getLocalizedCatalogProduct(p, language);
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-medium">
+                      <TableCell className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-medium whitespace-nowrap tabular-nums">
                         {p.code}
                       </TableCell>
                       <TableCell className="px-3 max-sm:px-2 font-medium text-foreground w-[200px] max-w-[210px] break-words leading-snug">
                         {loc.name}
                       </TableCell>
-                      <TableCell className="px-3 max-sm:px-2 text-center text-xs text-muted-foreground font-medium whitespace-nowrap">
+                      <TableCell className="px-3 max-sm:px-2 text-center text-xs text-muted-foreground font-medium w-[110px] max-w-[115px] break-words leading-snug">
                         {loc.category}
                       </TableCell>
                       <TableCell className="px-3 max-sm:px-2 text-xs text-muted-foreground leading-relaxed break-words">

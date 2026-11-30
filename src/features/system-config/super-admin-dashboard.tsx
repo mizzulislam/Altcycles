@@ -235,6 +235,12 @@ export function SuperAdminDashboardPage() {
     periodFilter,
     t,
     language: (language ?? "id") as "id" | "en",
+    auditDailyData,
+    auditEntityData,
+    totalInserts,
+    totalUpdates,
+    totalDeletes,
+    roleCompositionSlices,
   };
 
   return (

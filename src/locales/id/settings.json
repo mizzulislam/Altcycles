@@ -338,6 +338,8 @@
     "card_recent_audit_desc": "Setiap perubahan konfigurasi, master data, dan status periode tercatat otomatis.",
     "btn_all_audits": "Semua Audit",
     "card_audit_title": "Aktivitas Audit & Perubahan Data",
+    "comp_roles_title": "Komposisi Peran Pengguna",
+    "comp_coa_title": "Komposisi Bagan Akun",
     "card_audit_desc_daily": "Frekuensi operasi tambah, ubah, dan hapus data per hari.",
     "card_audit_desc_entity": "Distribusi operasi audit berdasarkan entitas sistem teraktif.",
     "audit_daily": "Harian",

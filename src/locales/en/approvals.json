@@ -140,6 +140,7 @@
     "field_project": "Related Project",
     "select_project_placeholder": "Select project",
     "no_projects_assigned": "No assigned projects yet",
+    "no_projects_hint": "Your account is not assigned to an active project yet. Ensure team assignment is saved in the Admin portal.",
     "general_operations": "General Operations (Non-Project)",
     "field_expense_category": "Expense Category",
     "placeholder_expense_category": "Select expense category",

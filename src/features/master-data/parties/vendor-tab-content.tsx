@@ -35,6 +35,7 @@ import { recordExportLog } from "@/lib/operations-service";
 import { downloadCsvFile } from "@/lib/csv-exporter";
 import { downloadExcelSheet } from "@/lib/excel-exporter";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import type { VendorRow } from "@/types/database.types";
 
 export interface VendorTabContentProps {
@@ -76,7 +77,7 @@ export function VendorTabContent({
       setVndOpen(false);
       await onReload();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal menyimpan vendor.");
+      toast.error(formatFriendlyErrorMessage(err, "Gagal menyimpan vendor."));
     }
   }
 

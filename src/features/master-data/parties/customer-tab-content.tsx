@@ -43,6 +43,7 @@ import { recordExportLog } from "@/lib/operations-service";
 import { downloadCsvFile } from "@/lib/csv-exporter";
 import { downloadExcelSheet } from "@/lib/excel-exporter";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import type { CustomerRow } from "@/types/database.types";
 
 export interface CustomerTabContentProps {
@@ -109,7 +110,7 @@ export function CustomerTabContent({
       await onReload();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Gagal menyimpan pelanggan.",
+        formatFriendlyErrorMessage(err, "Gagal menyimpan pelanggan."),
       );
     }
   }

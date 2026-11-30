@@ -36,6 +36,7 @@
     "field_project": "Related Project",
     "select_project_placeholder": "Select project",
     "no_projects": "No projects available",
+    "no_projects_hint": "Your account is not assigned to an active project yet. Ensure team assignment is saved in the Admin portal.",
     "items_section_title": "PO Items Details",
     "btn_add_row": "Add Row",
     "col_item_desc": "Item Description",

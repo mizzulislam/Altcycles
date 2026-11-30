@@ -140,6 +140,7 @@
     "field_project": "Proyek Terkait",
     "select_project_placeholder": "Pilih proyek",
     "no_projects_assigned": "Belum ada proyek ditugaskan",
+    "no_projects_hint": "Akun Anda belum ditugaskan ke proyek aktif. Pastikan penugasan tim proyek telah disimpan di portal Admin.",
     "general_operations": "Operasional Umum (Non-Proyek)",
     "field_expense_category": "Kategori Pengeluaran",
     "placeholder_expense_category": "Pilih kategori pengeluaran",

@@ -1,4 +1,5 @@
 import { Trash2Icon, PlusIcon } from "lucide-react";
+import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -197,25 +198,29 @@ export function PoCreateDialog({
                 <span className="text-sm font-semibold text-foreground">
                   {t("po:modal_create.items_section_title", "Rincian Item PO")}
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 px-3 rounded-xl gap-1.5 font-semibold text-xs cursor-pointer shadow-2xs"
-                  onClick={() =>
-                    setFormItems((prev) => [
-                      ...prev,
-                      {
-                        description: "",
-                        quantity: 1,
-                        unit: "Unit",
-                        unitPrice: 0,
-                      },
-                    ])
-                  }
-                >
-                  <PlusIcon className="size-3.5" />
-                  <span>{t("po:modal_create.btn_add_row", "Tambah Baris")}</span>
-                </Button>
+                <ActionTooltip content={t("po:modal_create.btn_add_row", "Tambah Baris")}>
+                  <Button
+                    type="button"
+                    size="icon"
+                    className="size-8 rounded-lg font-semibold cursor-pointer shadow-2xs"
+                    onClick={() =>
+                      setFormItems((prev) => [
+                        ...prev,
+                        {
+                          description: "",
+                          quantity: 1,
+                          unit: "Unit",
+                          unitPrice: 0,
+                        },
+                      ])
+                    }
+                  >
+                    <PlusIcon className="size-4" />
+                    <span className="sr-only">
+                      {t("po:modal_create.btn_add_row", "Tambah Baris")}
+                    </span>
+                  </Button>
+                </ActionTooltip>
               </div>
               <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-0.5 text-[11px] font-medium text-muted-foreground">
                 <div className="sm:col-span-5">

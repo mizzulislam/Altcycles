@@ -32,6 +32,7 @@
     "modal_address": "Alamat Lengkap",
     "modal_status_active": "Status Vendor Aktif",
     "modal_btn_save": "Simpan Vendor",
+    "select_placeholder": "Pilih Vendor / Rekanan...",
     "toast_saved": "Data vendor berhasil disimpan.",
     "toast_deleted": "Vendor \"{{name}}\" ({{code}}) berhasil dihapus.",
     "empty_title": "Belum Ada Data Vendor",

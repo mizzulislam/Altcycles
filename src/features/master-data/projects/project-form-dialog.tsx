@@ -29,6 +29,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { inferRevenueMethodFromTerms } from "@/lib/formatters";
 import { getLocalizedRevenueMethod } from "@/lib/glossary";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import { saveProject } from "@/lib/data-service";
 import type {
   CustomerRow,
@@ -133,7 +134,7 @@ export function ProjectFormDialog({
       onOpenChange(false);
       await onSuccess();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal menyimpan proyek.");
+      toast.error(formatFriendlyErrorMessage(err, "Gagal menyimpan proyek."));
     } finally {
       setSaving(false);
     }

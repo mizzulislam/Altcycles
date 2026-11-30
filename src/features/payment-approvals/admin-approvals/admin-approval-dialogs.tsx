@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatRupiah } from "@/lib/formatters";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import {
   decidePaymentRequest,
   recordPaymentDisbursement,
@@ -108,7 +109,7 @@ export function AdminApprovalDialogs({
       await onSuccess();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Gagal menyetujui pengajuan.",
+        formatFriendlyErrorMessage(err, "Gagal menyetujui pengajuan."),
       );
     } finally {
       setApproving(false);
@@ -132,9 +133,7 @@ export function AdminApprovalDialogs({
       await onSuccess();
     } catch (err) {
       toast.error(
-        err instanceof Error
-          ? err.message
-          : "Gagal mencatat pencairan pembayaran.",
+        formatFriendlyErrorMessage(err, "Gagal mencatat pencairan pembayaran."),
       );
     } finally {
       setDisbursing(false);

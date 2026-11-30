@@ -260,6 +260,10 @@ export function UserDashboardPage() {
     sharingLines,
     sharingResults,
     filteredRequests,
+    userMonthlyData,
+    claimStatusSlices,
+    sharingSlices,
+    language: (language ?? "id") as "id" | "en",
   };
 
   return (

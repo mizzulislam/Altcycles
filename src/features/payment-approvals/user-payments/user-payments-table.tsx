@@ -1,11 +1,14 @@
+import * as React from "react";
 import {
   GoogleDriveIcon,
 } from "@/components/shared/google-drive-picker-dialog";
 import {
   PaperclipIcon,
+  PencilIcon,
   PlusIcon,
   ReceiptTextIcon,
   RotateCcwIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
@@ -16,6 +19,8 @@ import { ExportDownloadMenu } from "@/components/shared/export-download-menu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CardHeaderWithInfo } from "@/components/shared/card-header-with-info";
+import { SectionEditControls } from "@/features/client-projects/components/project-detail-shared";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -39,7 +44,14 @@ export interface UserPaymentsTableProps {
   requests: PaymentRequestRow[];
   attachments: AttachmentRow[];
   projects: ProjectRow[];
+  isEditing?: boolean;
+  setIsEditing?: (val: boolean) => void;
+  selectedRequestIds?: string[];
+  setSelectedRequestIds?: React.Dispatch<React.SetStateAction<string[]>>;
+  onDeleteSelected?: () => void;
   onOpenCreate: () => void;
+  onSelectEdit?: (req: PaymentRequestRow) => void;
+  onSelectDelete?: (req: PaymentRequestRow) => void;
   onSelectRevise: (req: PaymentRequestRow) => void;
   onDownloadPdf: (req: PaymentRequestRow) => void;
   onDownloadWord: (req: PaymentRequestRow) => void;
@@ -55,7 +67,14 @@ export function UserPaymentsTable({
   requests,
   attachments,
   projects,
+  isEditing = false,
+  setIsEditing,
+  selectedRequestIds = [],
+  setSelectedRequestIds,
+  onDeleteSelected,
   onOpenCreate,
+  onSelectEdit,
+  onSelectDelete,
   onSelectRevise,
   onDownloadPdf,
   onDownloadWord,
@@ -65,6 +84,31 @@ export function UserPaymentsTable({
   t,
   language,
 }: UserPaymentsTableProps) {
+  const editableRequests = React.useMemo(
+    () => requests.filter((r) => r.status === "submitted" || r.status === "rejected" || r.status === "draft"),
+    [requests],
+  );
+
+  const allEditableSelected =
+    editableRequests.length > 0 &&
+    editableRequests.every((r) => selectedRequestIds.includes(r.id));
+
+  const toggleSelectAll = () => {
+    if (!setSelectedRequestIds) return;
+    if (allEditableSelected) {
+      setSelectedRequestIds([]);
+    } else {
+      setSelectedRequestIds(editableRequests.map((r) => r.id));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    if (!setSelectedRequestIds) return;
+    setSelectedRequestIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
   return (
     <Card className="rounded-2xl border-border/80 bg-card shadow-2xs overflow-hidden">
       <CardHeaderWithInfo
@@ -72,6 +116,19 @@ export function UserPaymentsTable({
         description={t("approvals:user.card_desc")}
         controls={
           <div className="flex items-center gap-2.5 shrink-0 justify-end">
+            {setIsEditing && (
+              <SectionEditControls
+                hasItems={editableRequests.length > 0}
+                isEditing={isEditing}
+                selectedCount={selectedRequestIds.length}
+                onStartEdit={() => setIsEditing(true)}
+                onCancelEdit={() => {
+                  setIsEditing(false);
+                  setSelectedRequestIds?.([]);
+                }}
+                onDeleteSelected={onDeleteSelected ?? (() => {})}
+              />
+            )}
             <ExportDownloadMenu
               label={t("common:action.export_download")}
               onExportExcel={onExportExcel}
@@ -100,7 +157,18 @@ export function UserPaymentsTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/20 hover:bg-muted/20">
-              <TableHead className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-semibold whitespace-nowrap">{t("approvals:user.col_number")}</TableHead>
+              {isEditing && (
+                <TableHead className="w-12 text-center pl-6 pr-2">
+                  <div className="flex items-center justify-center">
+                    <Checkbox
+                      checked={allEditableSelected}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Pilih semua baris yang dapat dihapus"
+                    />
+                  </div>
+                </TableHead>
+              )}
+              <TableHead className={`${isEditing ? "px-3" : "pl-6 pr-3"} max-sm:pl-3 max-sm:pr-2 text-center font-semibold whitespace-nowrap`}>{t("approvals:user.col_number")}</TableHead>
               <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap">{t("approvals:user.col_purpose_recipient")}</TableHead>
               <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap">{t("approvals:user.col_project")}</TableHead>
               <TableHead className="px-3 max-sm:px-2 text-center font-semibold whitespace-nowrap w-40 max-sm:w-32">{t("approvals:user.col_amount")}</TableHead>
@@ -112,12 +180,12 @@ export function UserPaymentsTable({
           <TableBody>
             {loading ? (
               <TableLoadingRow
-                colSpan={7}
+                colSpan={isEditing ? 8 : 7}
                 message={t("approvals:user.loading")}
               />
             ) : requests.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="p-0">
+                <TableCell colSpan={isEditing ? 8 : 7} className="p-0">
                   <div className="flex flex-col items-center justify-center py-12 px-4 text-center border-t border-dashed border-border/70 bg-muted/10">
                     <div className="flex size-12 items-center justify-center rounded-full bg-muted/60 mb-3 text-muted-foreground">
                       <ReceiptTextIcon className="size-6" />
@@ -136,9 +204,27 @@ export function UserPaymentsTable({
                 const prj = projects.find((p) => p.id === req.project_id);
                 const meta = getPaUserStatusMeta(req.status, t as (k: string) => string);
                 const files = attachments.filter((a) => a.entity_id === req.id);
+                const canModify = req.status === "submitted" || req.status === "rejected" || req.status === "draft";
+                const isSelected = selectedRequestIds.includes(req.id);
+
                 return (
-                  <TableRow key={req.id}>
-                    <TableCell className="align-top pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 py-3.5 max-sm:py-2.5 font-mono text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap">
+                  <TableRow key={req.id} className={isSelected ? "bg-muted/30" : undefined}>
+                    {isEditing && (
+                      <TableCell className="text-center pl-6 pr-2 py-3.5 max-sm:py-2.5">
+                        <div className="flex items-center justify-center">
+                          {canModify ? (
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => toggleSelectOne(req.id)}
+                              aria-label={`Pilih pengajuan ${req.request_number}`}
+                            />
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground/50 select-none">–</span>
+                          )}
+                        </div>
+                      </TableCell>
+                    )}
+                    <TableCell className={`align-top ${isEditing ? "px-3" : "pl-6 pr-3"} max-sm:pl-3 max-sm:pr-2 py-3.5 max-sm:py-2.5 font-mono text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap`}>
                       <div>{req.request_number}</div>
                       {req.revision_no > 0 ? (
                         <div className="text-[11px] font-sans font-normal text-muted-foreground mt-0.5">
@@ -226,6 +312,32 @@ export function UserPaymentsTable({
                     </TableCell>
                     <TableCell className="align-top pl-2 pr-6 max-sm:pl-1 max-sm:pr-3 py-3.5 max-sm:py-2.5 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1 -my-1.5">
+                        {isEditing && canModify && onSelectEdit ? (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            title={t("common:action.edit", { defaultValue: "Edit pengajuan" })}
+                            onClick={() => onSelectEdit(req)}
+                            className="size-8 rounded-lg text-primary hover:text-primary hover:bg-primary/10 cursor-pointer"
+                          >
+                            <PencilIcon className="size-4" />
+                            <span className="sr-only">{t("common:action.edit", { defaultValue: "Edit pengajuan" })}</span>
+                          </Button>
+                        ) : null}
+                        {isEditing && canModify && onSelectDelete ? (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            title={t("common:action.delete", { defaultValue: "Hapus pengajuan" })}
+                            onClick={() => onSelectDelete(req)}
+                            className="size-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                          >
+                            <Trash2Icon className="size-4" />
+                            <span className="sr-only">{t("common:action.delete", { defaultValue: "Hapus pengajuan" })}</span>
+                          </Button>
+                        ) : null}
                         <DocumentDownloadMenu
                           title={t("approvals:user.download_form_menu_title")}
                           onDownloadPdf={() => onDownloadPdf(req)}

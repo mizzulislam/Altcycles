@@ -5,7 +5,7 @@ import {
   nextDemoDocNumber,
 } from "@/lib/data-service";
 import { roundRupiah } from "@/lib/formatters";
-import { cachedQuery } from "@/lib/realtime-cache";
+import { cachedQuery, invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import { isDemoMode, supabase } from "@/lib/supabase";
 import type {
   AttachmentRow,
@@ -260,6 +260,50 @@ export async function resubmitRejectedPaymentRequest(input: {
     p_request_id: input.requestId,
   });
   if (subErr) throw new Error(subErr.message);
+  invalidateAndNotifyDataChange("payment_requests");
+}
+
+export async function deletePaymentRequests(requestIds: string[]): Promise<void> {
+  if (requestIds.length === 0) return;
+
+  if (isDemoMode || !supabase) {
+    const actor = getDemoActor();
+    const beforeCount = demoStore.paymentRequests.length;
+    demoStore.paymentRequests = demoStore.paymentRequests.filter((r) => {
+      if (!requestIds.includes(r.id)) return true;
+      if (r.status !== "draft" && r.status !== "submitted") {
+        throw new Error(`Pengajuan ${r.request_number} tidak dapat dihapus karena sudah berstatus ${r.status}.`);
+      }
+      if (actor.role !== "admin" && actor.role !== "super_admin" && r.requester_id !== actor.id) {
+        throw new Error("Hanya pemohon atau Admin yang dapat menghapus pengajuan.");
+      }
+      return false;
+    });
+    // Hapus lampiran terkait
+    demoStore.attachments = demoStore.attachments.filter((a) => !requestIds.includes(a.entity_id));
+    if (demoStore.paymentRequests.length < beforeCount) {
+      appendDemoAudit(actor, "DELETE", "payment_requests", requestIds.join(","), null, null);
+    }
+    invalidateAndNotifyDataChange("payment_requests");
+    return;
+  }
+
+  // 1. Hapus entri lampiran terkait terlebih dahulu jika ada
+  try {
+    await supabase.from("attachments").delete().in("entity_id", requestIds);
+  } catch {
+    // Abaikan jika tidak ada lampiran atau cascade
+  }
+
+  // 2. Hapus payment_requests berstatus draft / submitted
+  const { error } = await supabase
+    .from("payment_requests")
+    .delete()
+    .in("id", requestIds)
+    .in("status", ["draft", "submitted"]);
+
+  if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("payment_requests");
 }
 
 export async function decidePaymentRequest(params: {

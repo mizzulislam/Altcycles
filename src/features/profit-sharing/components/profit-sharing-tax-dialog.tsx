@@ -122,7 +122,7 @@ export function ProfitSharingTaxDialog({
             <span className="text-sm font-bold text-foreground">
               {t("profit_sharing:total_summary", "Total Estimasi Pemotongan:")}
             </span>
-            <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base font-bold tabular-nums">
+            <div className="flex flex-wrap items-center gap-4 text-sm font-bold tabular-nums">
               <span className="text-foreground">Bruto: {formatRupiah(totalSimGross)}</span>
               <span className="text-destructive">PPh 21: - {formatRupiah(totalSimTax)}</span>
               <span className="text-primary dark:text-sky-400 font-bold">Netto: {formatRupiah(totalSimNet)}</span>

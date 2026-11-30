@@ -1,5 +1,6 @@
 import * as React from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
+import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,25 +62,26 @@ export function ProfitSharingSchemeDialog({
               <span className="text-xs text-muted-foreground leading-relaxed">
                 {t("profit_sharing:modals.scheme_hint")}
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setDraftRecipients((prev) => [
-                    ...prev,
-                    {
-                      recipientName: "",
-                      recipientUserId: "none",
-                      percentage: 0,
-                    },
-                  ])
-                }
-                className="h-8 px-3 rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center cursor-pointer gap-1.5"
-              >
-                <PlusIcon className="size-3.5" />
-                <span>{t("profit_sharing:modals.btn_add_recipient")}</span>
-              </Button>
+              <ActionTooltip content={t("profit_sharing:modals.btn_add_recipient")}>
+                <Button
+                  type="button"
+                  size="icon"
+                  onClick={() =>
+                    setDraftRecipients((prev) => [
+                      ...prev,
+                      {
+                        recipientName: "",
+                        recipientUserId: "none",
+                        percentage: 0,
+                      },
+                    ])
+                  }
+                  className="size-8 rounded-lg shrink-0 self-start sm:self-center cursor-pointer shadow-2xs font-semibold"
+                >
+                  <PlusIcon className="size-4" />
+                  <span className="sr-only">{t("profit_sharing:modals.btn_add_recipient")}</span>
+                </Button>
+              </ActionTooltip>
             </div>
 
             <div className="hidden sm:grid sm:grid-cols-12 gap-2.5 px-1 text-xs font-semibold text-muted-foreground">

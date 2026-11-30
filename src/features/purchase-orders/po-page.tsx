@@ -18,6 +18,7 @@ import {
   updatePurchaseOrder,
   updatePurchaseOrderStatus,
 } from "@/lib/operations-service";
+import { formatFriendlyErrorMessage } from "@/lib/error-utils";
 import type {
   CompanyProfileRow,
   PoItemRow,
@@ -239,11 +240,10 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
       await reload();
     } catch (err) {
       toast.error(
-        err instanceof Error
-          ? err.message
-          : editingPo
-            ? "Gagal memperbarui PO."
-            : "Gagal membuat PO.",
+        formatFriendlyErrorMessage(
+          err,
+          editingPo ? "Gagal memperbarui PO." : "Gagal membuat PO.",
+        ),
       );
     } finally {
       setSaving(false);

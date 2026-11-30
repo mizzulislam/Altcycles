@@ -184,7 +184,7 @@ export function ExchangeRatesCard({ className }: { className?: string }) {
             ) : (
               <>
                 <SaveIcon className="size-4 shrink-0" />
-                <span>{t("common.save", "Simpan")}</span>
+                <span>{t("common:action.save", "Simpan")}</span>
               </>
             )}
           </Button>

@@ -338,6 +338,8 @@
     "card_recent_audit_desc": "Every configuration change, master data modification, and period status is automatically recorded.",
     "btn_all_audits": "All Audits",
     "card_audit_title": "Audit Activity & Data Changes",
+    "comp_roles_title": "User Roles Composition",
+    "comp_coa_title": "Chart of Accounts Composition",
     "card_audit_desc_daily": "Frequency of create, update, and delete operations per day.",
     "card_audit_desc_entity": "Distribution of audit operations by top active system entities.",
     "audit_daily": "Daily",

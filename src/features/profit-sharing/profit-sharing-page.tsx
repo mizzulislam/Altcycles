@@ -609,37 +609,37 @@ export function ProfitSharingPage() {
               }
             />
             <CardContent className="p-0 flex-1 flex flex-col">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/20 hover:bg-muted/20">
-                    <TableHead className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-semibold">{t("profit_sharing:col_recipient_name")}</TableHead>
-                    <TableHead className="pl-2 pr-6 max-sm:pl-1 max-sm:pr-3 text-center font-semibold w-32 max-sm:w-24">{t("profit_sharing:col_share_pct")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
+              {loading ? (
+                <Table>
+                  <TableBody>
                     <TableLoadingRow
                       colSpan={2}
                       message={t("profit_sharing:loading", "Memuat skema bagi hasil...")}
                     />
-                  ) : schemes.length === 0 ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={2} className="p-0">
-                        <div className="flex flex-col items-center justify-center py-12 px-4 text-center border-t border-dashed border-border/70 bg-muted/10">
-                          <div className="flex size-12 items-center justify-center rounded-full bg-muted/60 mb-3 text-muted-foreground">
-                            <UsersIcon className="size-6" />
-                          </div>
-                          <h3 className="text-sm font-semibold text-foreground">
-                            {t("profit_sharing:scheme_empty_title")}
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                            {t("profit_sharing:scheme_empty_desc")}
-                          </p>
-                        </div>
-                      </TableCell>
+                  </TableBody>
+                </Table>
+              ) : schemes.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-12 px-4 text-center bg-muted/10">
+                  <div className="flex size-12 items-center justify-center rounded-full bg-muted/60 mb-3 text-muted-foreground">
+                    <UsersIcon className="size-6" />
+                  </div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {t("profit_sharing:scheme_empty_title")}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                    {t("profit_sharing:scheme_empty_desc")}
+                  </p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/20 hover:bg-muted/20">
+                      <TableHead className="pl-6 pr-3 max-sm:pl-3 max-sm:pr-2 text-center font-semibold">{t("profit_sharing:col_recipient_name")}</TableHead>
+                      <TableHead className="pl-2 pr-6 max-sm:pl-1 max-sm:pr-3 text-center font-semibold w-32 max-sm:w-24">{t("profit_sharing:col_share_pct")}</TableHead>
                     </TableRow>
-                  ) : (
-                    schemes.map((s) => {
+                  </TableHeader>
+                  <TableBody>
+                    {schemes.map((s) => {
                       const member = s.recipient_user_id
                         ? profileById.get(s.recipient_user_id)
                         : undefined;
@@ -720,10 +720,10 @@ export function ProfitSharingPage() {
                           </TableCell>
                         </TableRow>
                       );
-                    })
-                  )}
-                </TableBody>
-              </Table>
+                    })}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
 
@@ -795,7 +795,7 @@ export function ProfitSharingPage() {
                           <MonetaryCell amount={-result.allocated_shared_cost} />
                         </TableCell>
                       </TableRow>
-                      <TableRow className="bg-muted/40 font-bold border-t border-border/80">
+                      <TableRow className="border-t border-border/80">
                         <TableCell className="pl-6 pr-3 font-bold text-foreground">
                           {t("profit_sharing:comp_gross_profit")}
                         </TableCell>

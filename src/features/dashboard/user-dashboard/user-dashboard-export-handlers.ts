@@ -4,6 +4,7 @@ import { getCompanyProfile } from "@/lib/data-service";
 import { downloadExcelSheet } from "@/lib/excel-exporter";
 import { formatRupiah } from "@/lib/formatters";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { renderUserDashboardChartsToPng } from "@/lib/pdf/dashboard-chart-renderer-extended";
 import type {
   PaymentRequestRow,
   ProfitSharingLineRow,
@@ -23,6 +24,24 @@ export interface UserDashboardExportContext {
   sharingLines: ProfitSharingLineRow[];
   sharingResults: ProfitSharingResultRow[];
   filteredRequests: PaymentRequestRow[];
+  userMonthlyData?: Array<{
+    label: string;
+    values: {
+      poTotal: number;
+      reqTotal: number;
+      paidTotal: number;
+    };
+  }>;
+  claimStatusSlices?: Array<{
+    label: string;
+    value: number;
+    count: number;
+  }>;
+  sharingSlices?: Array<{
+    label: string;
+    value: number;
+  }>;
+  language?: "id" | "en";
 }
 
 export async function exportUserDashboardExcel(ctx: UserDashboardExportContext) {
@@ -173,7 +192,19 @@ export async function exportUserDashboardPdf(ctx: UserDashboardExportContext) {
     totalPaidNominal,
     totalMyShare,
     filteredRequests,
+    userMonthlyData = [],
+    claimStatusSlices = [],
+    sharingSlices = [],
+    language = "id",
   } = ctx;
+
+  const chartAttachments = await renderUserDashboardChartsToPng({
+    userMonthlyData,
+    claimStatusSlices,
+    sharingSlices,
+    totalMyShare,
+    language,
+  });
 
   const comp = await getCompanyProfile();
   const bytes = await generateDocumentPdf({
@@ -183,6 +214,7 @@ export async function exportUserDashboardPdf(ctx: UserDashboardExportContext) {
     docNumber: `USR-DSB/${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`,
     docDate: new Date().toISOString().slice(0, 10),
     company: comp,
+    language,
     metaRows: [
       { label: t("user_portal.kpi_projects", "Proyek Ditugaskan"), value: `${projects.length} Proyek` },
       { label: t("user_portal.kpi_po", "PO Pembelian"), value: `${filteredPos.length} Dokumen` },
@@ -242,6 +274,7 @@ export async function exportUserDashboardPdf(ctx: UserDashboardExportContext) {
             : [["-", "-", "Rp0", "NIHIL"]],
       },
     ],
+    chartAttachments,
     rightSignatureLabel: "Penerima Laporan / Anggota Tim Terkait,",
     rightSignatureName: `${comp.signer_name} - ${comp.signer_title}`,
   });

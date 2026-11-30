@@ -5,14 +5,16 @@ import {
   buildPaymentApprovalPdfSpec,
   downloadPdfBytes,
   generateDocumentPdf,
+  mergeAttachmentsToPdf,
 } from "@/lib/pdf-generator";
 import { downloadWordBlob, generateDocumentWord } from "@/lib/word-generator";
 import { formatRupiah } from "@/lib/formatters";
-import { getCompanyProfile } from "@/lib/data-service";
-import { recordExportLog } from "@/lib/operations-service";
+import { getCompanyProfile, listProfiles } from "@/lib/data-service";
+import { getAttachmentSignedUrl, recordExportLog } from "@/lib/operations-service";
 import type {
   AttachmentRow,
   PaymentRequestRow,
+  ProfileRow,
 } from "@/types/database.types";
 import { getPaUserStatusMeta } from "./user-payments-types";
 
@@ -21,6 +23,7 @@ export interface UserPaymentsExportContext {
   attachments: AttachmentRow[];
   projectMap: Map<string, string>;
   accountMap: Map<string, string>;
+  profileMap?: Map<string, string>;
   t: (key: string, params?: Record<string, unknown>) => string;
   language?: "id" | "en";
 }
@@ -31,15 +34,35 @@ export async function makePaDocSpec(
   projectMap: Map<string, string>,
   accountMap: Map<string, string>,
   t: (key: string, params?: Record<string, unknown>) => string,
+  profiles?: ProfileRow[],
 ) {
   const comp = await getCompanyProfile();
   const reqAttachments = attachments.filter((a) => a.entity_id === req.id);
+
+  // Resolve nama asli pemohon pengajuan dari profil
+  let resolvedRequesterName = t("approvals:doc_requester", { defaultValue: "Pengaju" });
+  let resolvedRequesterRole: string | undefined = "Pemohon / Pengaju";
+  let resolvedRequesterSignatureUrl: string | null = null;
+
+  const profileList = profiles ?? (await listProfiles().catch(() => []));
+  const requester = profileList.find((p) => p.id === req.requester_id);
+  if (requester) {
+    resolvedRequesterName = requester.full_name?.trim() || requester.email?.split("@")[0] || resolvedRequesterName;
+    resolvedRequesterSignatureUrl = requester.signature_storage_path ?? null;
+  }
+
+  const approver = req.approver_id ? profileList.find((p) => p.id === req.approver_id) : null;
+  const approverName = approver?.full_name?.trim() || (req.approver_id ? t("approvals:doc_financial_admin", { defaultValue: "Admin Keuangan" }) : null);
+
   return buildPaymentApprovalPdfSpec({
     company: comp,
     requestNumber: req.request_number,
     revisionNo: req.revision_no,
     requestDate: (req.submitted_at ?? req.created_at).slice(0, 10),
-    requesterName: t("approvals:doc_requester", { defaultValue: "Pengaju" }),
+    requesterId: req.requester_id,
+    requesterName: resolvedRequesterName,
+    requesterRole: resolvedRequesterRole,
+    requesterSignatureUrl: resolvedRequesterSignatureUrl,
     projectName: req.project_id
       ? projectMap.get(req.project_id) ?? t("approvals:doc_project_ops", { defaultValue: "Operasional Proyek" })
       : t("approvals:doc_general_ops", { defaultValue: "Operasional Umum" }),
@@ -52,11 +75,14 @@ export async function makePaDocSpec(
     amount: req.amount,
     status: req.status,
     statusLabel: getPaUserStatusMeta(req.status, t as (k: string) => string).label,
-    approverName: req.approver_id ? t("approvals:doc_financial_admin", { defaultValue: "Admin Keuangan" }) : null,
+    approverId: req.approver_id,
+    approverName,
+    approverSignatureUrl: approver?.signature_storage_path ?? null,
     approvedAt: req.decided_at ?? null,
     paidDate: req.paid_date ?? null,
     rejectionReason: req.rejection_reason ?? null,
     attachmentNames: reqAttachments.map((a) => a.file_name),
+    profiles: profileList,
   });
 }
 
@@ -66,9 +92,34 @@ export async function handleDownloadPaPdf(
   projectMap: Map<string, string>,
   accountMap: Map<string, string>,
   t: (key: string, params?: Record<string, unknown>) => string,
+  profiles?: ProfileRow[],
 ) {
-  const spec = await makePaDocSpec(req, attachments, projectMap, accountMap, t);
-  const bytes = await generateDocumentPdf(spec);
+  const spec = await makePaDocSpec(req, attachments, projectMap, accountMap, t, profiles);
+  let bytes = await generateDocumentPdf(spec);
+
+  // Ambil URL lampiran untuk penggabungan halaman lampiran ke PDF
+  const reqAttachments = attachments.filter((a) => a.entity_id === req.id);
+  if (reqAttachments.length > 0) {
+    const attachmentUrls: Array<{ url: string; mimeType?: string; name: string }> = [];
+    for (const att of reqAttachments) {
+      try {
+        const signedUrl = await getAttachmentSignedUrl(att.storage_path);
+        if (signedUrl) {
+          attachmentUrls.push({
+            url: signedUrl,
+            mimeType: att.mime_type ?? undefined,
+            name: att.file_name,
+          });
+        }
+      } catch (err) {
+        console.warn(`Gagal mengambil signed url untuk ${att.file_name}:`, err);
+      }
+    }
+    if (attachmentUrls.length > 0) {
+      bytes = await mergeAttachmentsToPdf(bytes, attachmentUrls);
+    }
+  }
+
   downloadPdfBytes(bytes, `PA_${req.request_number.replace(/\//g, "-")}.pdf`);
   await recordExportLog("PAYMENT_APPROVALS", "PDF");
 }
