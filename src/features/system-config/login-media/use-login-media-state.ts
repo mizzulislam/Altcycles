@@ -8,6 +8,7 @@ import {
   updateLoginMediaItem,
 } from "@/lib/data-service";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   LoginMediaCategory,
   LoginMediaItemRow,
@@ -114,6 +115,8 @@ export function useLoginMediaState() {
   React.useEffect(() => {
     void loadItems();
   }, [loadItems]);
+
+  useRealtimeSync(loadItems, ["login_media", "login_media_items"]);
 
   const activeItems = React.useMemo(
     () => items.filter((it) => it.is_active),

@@ -10,6 +10,7 @@ import {
   updateDocSequence,
   updateDocTemplate,
 } from "@/lib/data-service";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   CompanyProfileRow,
   DocSequenceCounterRow,
@@ -52,6 +53,8 @@ export function useSystemConfigState() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, ["company_profile", "doc_sequences", "doc_templates"]);
 
   async function handleSaveCompany(e: FormEvent) {
     e.preventDefault();

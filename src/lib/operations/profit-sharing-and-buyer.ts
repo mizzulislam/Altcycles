@@ -4,7 +4,7 @@ import {
   getDemoActor,
 } from "@/lib/data-service";
 import { roundRupiah } from "@/lib/formatters";
-import { cachedQuery } from "@/lib/realtime-cache";
+import { cachedQuery, invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import { isDemoMode, supabase } from "@/lib/supabase";
 import type {
   BuyerPortalLookupDto,
@@ -111,6 +111,7 @@ export async function saveProfitSharingScheme(
         created_at: new Date().toISOString(),
       });
     }
+    invalidateAndNotifyDataChange("profit_sharing_schemes");
     return;
   }
 
@@ -123,6 +124,7 @@ export async function saveProfitSharingScheme(
     })),
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("profit_sharing_schemes");
 }
 
 export async function resetProfitSharingData(projectId: string): Promise<void> {
@@ -147,6 +149,7 @@ export async function resetProfitSharingData(projectId: string): Promise<void> {
     demoStore.profitSharingLines = demoStore.profitSharingLines.filter(
       (l) => !resultIdsToRemove.includes(l.result_id),
     );
+    invalidateAndNotifyDataChange("profit_sharing_results");
     return;
   }
 
@@ -156,6 +159,7 @@ export async function resetProfitSharingData(projectId: string): Promise<void> {
     .delete()
     .eq("project_id", projectId)
     .neq("status", "finalized");
+  invalidateAndNotifyDataChange("profit_sharing_results");
 }
 
 export async function runProjectProfitSharing(params: {
@@ -312,6 +316,7 @@ export async function runProjectProfitSharing(params: {
       );
     }
 
+    invalidateAndNotifyDataChange("profit_sharing_results");
     return structuredClone(resultRow);
   }
 
@@ -322,6 +327,7 @@ export async function runProjectProfitSharing(params: {
     p_manual_shared_cost: params.manualSharedCost ?? null,
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("profit_sharing_results");
   return data;
 }
 
@@ -394,6 +400,7 @@ export async function publicBuyerSubmitPo(input: {
         "/admin/proyek",
       );
     }
+    invalidateAndNotifyDataChange("client_purchase_orders");
     return {
       po_number: poNumber,
       po_value: poValue,
@@ -417,6 +424,7 @@ export async function publicBuyerSubmitPo(input: {
   if (data && typeof data === "object" && "error" in data && data.error) {
     throw new Error(String(data.error));
   }
+  invalidateAndNotifyDataChange("client_purchase_orders");
   return data as { po_number: string; po_value: number; status: string };
 }
 

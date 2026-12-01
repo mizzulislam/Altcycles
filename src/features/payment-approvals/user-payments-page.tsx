@@ -13,6 +13,7 @@ import {
   listPaymentRequests,
   listPurchaseOrders,
 } from "@/lib/operations-service";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   AccountRow,
   AttachmentRow,
@@ -94,6 +95,14 @@ export function UserPaymentsPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, [
+    "payment_requests",
+    "attachments",
+    "projects",
+    "vendors",
+    "purchase_orders",
+  ]);
 
   const projectMap = React.useMemo(
     () => new Map(projects.map((p) => [p.id, `${p.code} - ${p.name}`])),

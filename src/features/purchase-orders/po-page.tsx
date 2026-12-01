@@ -19,6 +19,7 @@ import {
   updatePurchaseOrderStatus,
 } from "@/lib/operations-service";
 import { formatFriendlyErrorMessage } from "@/lib/error-utils";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   CompanyProfileRow,
   PoItemRow,
@@ -100,6 +101,14 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, [
+    "purchase_orders",
+    "po_items",
+    "vendors",
+    "projects",
+    "payment_requests",
+  ]);
 
   React.useEffect(() => {
     if (!projectId || !dialogOpen) {

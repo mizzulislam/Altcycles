@@ -65,6 +65,7 @@ import {
   updateInternalUserRoles,
 } from "@/lib/data-service";
 import { formatDateTimeID } from "@/lib/formatters";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { cn } from "@/lib/utils";
 import type { ProfileRow, UserRole } from "@/types/database.types";
 import { PageHeader } from "@/components/shared/page-header";
@@ -325,6 +326,8 @@ export function UsersManagementPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, ["profiles"]);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();

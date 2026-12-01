@@ -82,6 +82,7 @@ export async function saveProjectMilestonesSchedule(
     });
     prj.term_count = items.length;
     prj.revenue_method = inferRevenueMethodFromTerms(items.length);
+    invalidateAndNotifyDataChange("milestones");
     return;
   }
 
@@ -97,6 +98,7 @@ export async function saveProjectMilestonesSchedule(
     })),
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("milestones");
 }
 
 export async function updateProjectMilestone(
@@ -117,6 +119,7 @@ export async function updateProjectMilestone(
     ms.amount = roundRupiah(input.amount);
     ms.achievement_criteria = input.achievementCriteria.trim() || null;
     ms.status = input.status;
+    invalidateAndNotifyDataChange("milestones");
     return;
   }
   const { error } = await supabase
@@ -130,6 +133,7 @@ export async function updateProjectMilestone(
     })
     .eq("id", milestoneId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("milestones");
 }
 
 export async function deleteProjectMilestones(
@@ -165,6 +169,7 @@ export async function deleteProjectMilestones(
         prj.revenue_method = inferRevenueMethodFromTerms(remaining.length);
       }
     }
+    invalidateAndNotifyDataChange("milestones");
     return;
   }
 
@@ -197,6 +202,7 @@ export async function deleteProjectMilestones(
 
   const { error } = await supabase.from("milestones").delete().in("id", milestoneIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("milestones");
 }
 
 // =============================================================================
@@ -317,6 +323,7 @@ export async function recordPeriodProjectCompletion(input: {
     demoStore.projectProgress.push(prog);
 
     tryEliminateDemoProject(prj.id, input.progressDate);
+    invalidateAndNotifyDataChange("project_progress");
     return structuredClone(prog);
   }
 
@@ -328,6 +335,7 @@ export async function recordPeriodProjectCompletion(input: {
     p_enable_auto_reverse: input.enableAutoReverse ?? null,
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_progress");
   return data;
 }
 
@@ -347,6 +355,7 @@ export async function updateProjectProgressEntry(
     entry.cumulative_percentage = input.cumulativePercentage;
     entry.cumulative_recognized_revenue = roundRupiah(input.cumulativeRecognizedRevenue);
     entry.period_recognized_revenue = roundRupiah(input.periodRecognizedRevenue);
+    invalidateAndNotifyDataChange("project_progress");
     return;
   }
   const { error } = await supabase
@@ -359,6 +368,7 @@ export async function updateProjectProgressEntry(
     })
     .eq("id", entryId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_progress");
 }
 
 export async function deleteProjectProgressEntries(entryIds: string[]): Promise<void> {
@@ -366,10 +376,12 @@ export async function deleteProjectProgressEntries(entryIds: string[]): Promise<
   if (isDemoMode || !supabase) {
     const idSet = new Set(entryIds);
     demoStore.projectProgress = demoStore.projectProgress.filter((p) => !idSet.has(p.id));
+    invalidateAndNotifyDataChange("project_progress");
     return;
   }
   const { error } = await supabase.from("project_progress").delete().in("id", entryIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_progress");
 }
 
 // =============================================================================

@@ -15,6 +15,7 @@ import {
   listProfiles,
 } from "@/lib/data-service";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   AccountRow,
   AuditLogRow,
@@ -51,30 +52,41 @@ export function SuperAdminDashboardPage() {
 
   const recentLogs = React.useMemo(() => filteredLogs.slice(0, 8), [filteredLogs]);
 
-  React.useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [p, c, accs, logs] = await Promise.all([
-          listProfiles(),
-          getCompanyProfile(),
-          listAccounts(),
-          listAuditLogsSummary(300),
-        ]);
-        setProfiles(p);
-        setCompany(c);
-        setAccounts(accs);
-        setAllLogs(logs);
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Gagal memuat ringkasan sistem.",
-        );
-      } finally {
-        setLoading(false);
-      }
+  const loadSuperAdmin = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [p, c, accs, logs] = await Promise.all([
+        listProfiles(),
+        getCompanyProfile(),
+        listAccounts(),
+        listAuditLogsSummary(300),
+      ]);
+      setProfiles(p);
+      setCompany(c);
+      setAccounts(accs);
+      setAllLogs(logs);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal memuat ringkasan sistem.",
+      );
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
   }, []);
+
+  React.useEffect(() => {
+    void loadSuperAdmin(true);
+  }, [loadSuperAdmin]);
+
+  useRealtimeSync(() => loadSuperAdmin(false), [
+    "profiles",
+    "accounts",
+    "company_profile",
+    "payment_requests",
+    "purchase_orders",
+    "journals",
+    "projects",
+  ]);
 
   if (loading) {
     return (

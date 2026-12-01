@@ -139,6 +139,7 @@ export async function createAndSubmitPaymentRequest(input: {
       );
     }
     appendDemoAudit(actor, "INSERT", "payment_requests", req.id, null, req);
+    invalidateAndNotifyDataChange("payment_requests");
     return structuredClone(req);
   }
 
@@ -203,6 +204,7 @@ export async function createAndSubmitPaymentRequest(input: {
     { p_request_id: created.id },
   );
   if (subErr) throw new Error(subErr.message);
+  invalidateAndNotifyDataChange("payment_requests");
   return submitted;
 }
 
@@ -243,6 +245,7 @@ export async function resubmitRejectedPaymentRequest(input: {
     req.rejection_reason = null;
     req.approver_id = null;
     req.decided_at = null;
+    invalidateAndNotifyDataChange("payment_requests");
     return;
   }
 
@@ -346,6 +349,7 @@ export async function decidePaymentRequest(params: {
         `Alasan penolakan: ${req.rejection_reason}`,
         "/user/pembayaran",
       );
+      invalidateAndNotifyDataChange("payment_requests");
       return;
     }
 
@@ -387,6 +391,7 @@ export async function decidePaymentRequest(params: {
       "Pengajuan Anda telah disetujui Admin dan menunggu pencairan dana.",
       "/user/pembayaran",
     );
+    invalidateAndNotifyDataChange("payment_requests");
     return;
   }
 
@@ -397,6 +402,7 @@ export async function decidePaymentRequest(params: {
     p_accounting_date: params.accountingDate,
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("payment_requests");
 }
 
 export async function recordPaymentDisbursement(params: {
@@ -457,6 +463,7 @@ export async function recordPaymentDisbursement(params: {
       `Dana untuk ${req.purpose} telah dicatat dibayar pada ${params.paidDate}.`,
       "/user/pembayaran",
     );
+    invalidateAndNotifyDataChange("payment_requests");
     return;
   }
 
@@ -466,6 +473,7 @@ export async function recordPaymentDisbursement(params: {
     p_source_cash_account_id: params.sourceCashAccountId,
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("payment_requests");
 }
 
 // =============================================================================
@@ -586,6 +594,7 @@ export async function saveProjectBudget(input: {
       }
     }
     appendDemoAudit(actor, "INSERT", "budgets", budget.id, null, budget);
+    invalidateAndNotifyDataChange("budgets");
     return;
   }
 
@@ -619,4 +628,5 @@ export async function saveProjectBudget(input: {
     const { error: lErr } = await supabase.from("budget_lines").insert(validLines);
     if (lErr) throw new Error(lErr.message);
   }
+  invalidateAndNotifyDataChange("budgets");
 }

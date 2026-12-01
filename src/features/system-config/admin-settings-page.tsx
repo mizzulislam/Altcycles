@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { cn } from "@/lib/utils";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { ConfirmActionDialog } from "@/components/shared/confirm-dialog";
@@ -116,6 +117,8 @@ export function AdminSettingsPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, ["doc_sequences", "doc_templates", "company_profile"]);
 
   async function handleResetAllSequences() {
     setResetting(true);

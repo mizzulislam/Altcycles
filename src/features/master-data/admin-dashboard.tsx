@@ -1,6 +1,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   isDateInPeriod,
@@ -92,40 +93,55 @@ export function AdminDashboardPage() {
   const [donutMode, setDonutMode] = React.useState<"profit" | "cash">("profit");
   const [txFreqMode, setTxFreqMode] = React.useState<"area" | "histogram">("area");
 
-  React.useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [accs, pers, prjs, csts, jRes, paRes, billingSummary] = await Promise.all([
-          listAccounts(),
-          listPeriods(),
-          listProjects(),
-          listCustomers(),
-          listJournalsWithLines(),
-          listPaymentRequests(),
-          getDashboardBillingSummary(),
-        ]);
-        setAccounts(accs);
-        setPeriods(pers);
-        setProjects(prjs.projects);
-        setCustomers(csts);
-        setJournals(jRes.journals);
-        setLines(jRes.lines);
-        setPaymentRequests(paRes.requests);
-        setInvoices(billingSummary.invoices);
-        setPendingClientPos(billingSummary.pendingClientPosCount);
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Gagal memuat data dasbor keuangan.",
-        );
-      } finally {
-        setLoading(false);
-      }
+  const loadDashboard = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [accs, pers, prjs, csts, jRes, paRes, billingSummary] = await Promise.all([
+        listAccounts(),
+        listPeriods(),
+        listProjects(),
+        listCustomers(),
+        listJournalsWithLines(),
+        listPaymentRequests(),
+        getDashboardBillingSummary(),
+      ]);
+      setAccounts(accs);
+      setPeriods(pers);
+      setProjects(prjs.projects);
+      setCustomers(csts);
+      setJournals(jRes.journals);
+      setLines(jRes.lines);
+      setPaymentRequests(paRes.requests);
+      setInvoices(billingSummary.invoices);
+      setPendingClientPos(billingSummary.pendingClientPosCount);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat data dasbor keuangan.",
+      );
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
   }, []);
+
+  React.useEffect(() => {
+    void loadDashboard(true);
+  }, [loadDashboard]);
+
+  useRealtimeSync(() => loadDashboard(false), [
+    "journals",
+    "journal_lines",
+    "payment_requests",
+    "purchase_orders",
+    "sales_invoices",
+    "receipts",
+    "projects",
+    "client_purchase_orders",
+    "accounts",
+    "periods",
+    "customers",
+  ]);
 
   // Filter Data berdasarkan PeriodFilter Global
   const filteredJournals = React.useMemo(() => {

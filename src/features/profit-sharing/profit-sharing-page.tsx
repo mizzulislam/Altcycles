@@ -70,6 +70,7 @@ import {
   saveProfitSharingScheme,
 } from "@/lib/operations-service";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { getPtkpInfo, simulatePph21NonEmployee } from "@/lib/tax-calculation";
 import type {
   ProfileRow,
@@ -228,6 +229,14 @@ export function ProfitSharingPage() {
   React.useEffect(() => {
     void loadProjectSharing();
   }, [loadProjectSharing]);
+
+  useRealtimeSync(loadProjectSharing, [
+    "profit_sharing_schemes",
+    "profit_sharing_results",
+    "profit_sharing_lines",
+    "projects",
+    "journals",
+  ]);
 
   const isFinalized = result?.status === "finalized";
   const selectedProject = projects.find((p) => p.id === selectedProjectId);

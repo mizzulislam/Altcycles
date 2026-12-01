@@ -1,5 +1,6 @@
 import { demoStore, getDemoActor, nextDemoDocNumber } from "@/lib/data-service";
 import { roundRupiah } from "@/lib/formatters";
+import { invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import { isDemoMode, supabase } from "@/lib/supabase";
 import type {
   BakpStatus,
@@ -61,6 +62,7 @@ export async function createQuotation(input: {
         cost_amount: roundRupiah(it.costAmount),
       });
     });
+    invalidateAndNotifyDataChange("quotations");
     return structuredClone(q);
   }
 
@@ -99,6 +101,7 @@ export async function createQuotation(input: {
     })),
   );
   if (iErr) throw new Error(iErr.message);
+  invalidateAndNotifyDataChange("quotations");
   return q;
 }
 
@@ -127,6 +130,7 @@ export async function updateQuotation(
     qt.total_amount = roundRupiah(input.totalAmount);
     qt.status = input.status;
     qt.updated_at = new Date().toISOString();
+    invalidateAndNotifyDataChange("quotations");
     return;
   }
   const { error } = await supabase
@@ -143,6 +147,7 @@ export async function updateQuotation(
     })
     .eq("id", quotationId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("quotations");
 }
 
 export async function deleteQuotations(quotationIds: string[]): Promise<void> {
@@ -153,10 +158,12 @@ export async function deleteQuotations(quotationIds: string[]): Promise<void> {
     demoStore.quotationItems = demoStore.quotationItems.filter(
       (qi) => !idSet.has(qi.quotation_id),
     );
+    invalidateAndNotifyDataChange("quotations");
     return;
   }
   const { error } = await supabase.from("quotations").delete().in("id", quotationIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("quotations");
 }
 
 // =============================================================================
@@ -201,6 +208,7 @@ export async function createProjectDocument(input: {
       const prj = demoStore.projects.find((p) => p.id === input.projectId);
       if (prj) prj.spk_number = docNumber;
     }
+    invalidateAndNotifyDataChange("project_documents");
     return structuredClone(doc);
   }
 
@@ -225,6 +233,7 @@ export async function createProjectDocument(input: {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_documents");
   return created;
 }
 
@@ -250,6 +259,7 @@ export async function updateProjectDocument(
     } as ProjectDocumentRow["content_json"];
     doc.is_signed = input.isSigned;
     doc.updated_at = new Date().toISOString();
+    invalidateAndNotifyDataChange("project_documents");
     return;
   }
   const { data: existingDoc } = await supabase
@@ -272,6 +282,7 @@ export async function updateProjectDocument(
     })
     .eq("id", docId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_documents");
 }
 
 export async function deleteProjectDocuments(docIds: string[]): Promise<void> {
@@ -279,10 +290,12 @@ export async function deleteProjectDocuments(docIds: string[]): Promise<void> {
   if (isDemoMode || !supabase) {
     const idSet = new Set(docIds);
     demoStore.projectDocuments = demoStore.projectDocuments.filter((d) => !idSet.has(d.id));
+    invalidateAndNotifyDataChange("project_documents");
     return;
   }
   const { error } = await supabase.from("project_documents").delete().in("id", docIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("project_documents");
 }
 
 // =============================================================================
@@ -322,6 +335,7 @@ export async function createBakpReport(input: {
       const ms = demoStore.milestones.find((m) => m.id === input.milestoneId);
       if (ms && ms.status === "planned") ms.status = "bakp_approved";
     }
+    invalidateAndNotifyDataChange("progress_reports");
     return structuredClone(bakp);
   }
 
@@ -348,6 +362,7 @@ export async function createBakpReport(input: {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("progress_reports");
   return created;
 }
 
@@ -357,6 +372,7 @@ export async function approveBakpByClient(bakpId: string): Promise<void> {
     if (!bakp) throw new Error("BAKP tidak ditemukan.");
     bakp.status = "approved_by_client";
     bakp.approved_at = new Date().toISOString();
+    invalidateAndNotifyDataChange("progress_reports");
     return;
   }
   const { error } = await supabase
@@ -364,6 +380,7 @@ export async function approveBakpByClient(bakpId: string): Promise<void> {
     .update({ status: "approved_by_client", approved_at: new Date().toISOString() })
     .eq("id", bakpId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("progress_reports");
 }
 
 export async function updateBakpReport(
@@ -385,6 +402,7 @@ export async function updateBakpReport(
     bakp.findings_notes = input.findingsNotes.trim() || null;
     bakp.status = input.status;
     bakp.approved_at = input.status === "approved_by_client" ? (bakp.approved_at ?? new Date().toISOString()) : null;
+    invalidateAndNotifyDataChange("progress_reports");
     return;
   }
   const { error } = await supabase
@@ -399,6 +417,7 @@ export async function updateBakpReport(
     })
     .eq("id", bakpId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("progress_reports");
 }
 
 export async function deleteBakpReports(bakpIds: string[]): Promise<void> {
@@ -409,6 +428,7 @@ export async function deleteBakpReports(bakpIds: string[]): Promise<void> {
       if (inv.bakp_id && idSet.has(inv.bakp_id)) inv.bakp_id = null;
     });
     demoStore.progressReports = demoStore.progressReports.filter((b) => !idSet.has(b.id));
+    invalidateAndNotifyDataChange("progress_reports");
     return;
   }
   const { error: invErr } = await supabase
@@ -419,6 +439,7 @@ export async function deleteBakpReports(bakpIds: string[]): Promise<void> {
 
   const { error } = await supabase.from("progress_reports").delete().in("id", bakpIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("progress_reports");
 }
 
 // =============================================================================
@@ -461,6 +482,7 @@ export async function createUatChecklist(input: {
         notes: null,
       });
     });
+    invalidateAndNotifyDataChange("uat_checklists");
     return structuredClone(uat);
   }
 
@@ -498,6 +520,7 @@ export async function createUatChecklist(input: {
     );
     if (scErr) throw new Error(scErr.message);
   }
+  invalidateAndNotifyDataChange("uat_checklists");
   return created;
 }
 
@@ -519,6 +542,7 @@ export async function updateUatChecklist(
     uat.client_tester_name = input.clientTesterName.trim();
     uat.altvira_companion_name = input.altviraCompanionName.trim();
     uat.conclusion = input.conclusion;
+    invalidateAndNotifyDataChange("uat_checklists");
     return;
   }
   const { error } = await supabase
@@ -532,6 +556,7 @@ export async function updateUatChecklist(
     })
     .eq("id", uatId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("uat_checklists");
 }
 
 export async function deleteUatChecklists(uatIds: string[]): Promise<void> {
@@ -549,6 +574,7 @@ export async function deleteUatChecklists(uatIds: string[]): Promise<void> {
     demoStore.handoverReports = demoStore.handoverReports.filter((h) => !idSet.has(h.uat_id));
     demoStore.uatChecklists = demoStore.uatChecklists.filter((u) => !idSet.has(u.id));
     demoStore.uatItems = demoStore.uatItems.filter((ui) => !idSet.has(ui.uat_id));
+    invalidateAndNotifyDataChange("uat_checklists");
     return;
   }
 
@@ -575,6 +601,7 @@ export async function deleteUatChecklists(uatIds: string[]): Promise<void> {
 
   const { error } = await supabase.from("uat_checklists").delete().in("id", uatIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("uat_checklists");
 }
 
 // =============================================================================
@@ -613,6 +640,7 @@ export async function createBastHandover(input: {
       created_at: new Date().toISOString(),
     };
     demoStore.handoverReports.unshift(bast);
+    invalidateAndNotifyDataChange("handover_reports");
     return structuredClone(bast);
   }
 
@@ -639,6 +667,7 @@ export async function createBastHandover(input: {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("handover_reports");
   return created;
 }
 
@@ -657,6 +686,7 @@ export async function updateBastHandover(
     bast.warranty_days = input.warrantyDays;
     bast.status = input.status;
     bast.signed_at = input.status === "signed" ? (bast.signed_at ?? new Date().toISOString()) : null;
+    invalidateAndNotifyDataChange("handover_reports");
     return;
   }
   const { error } = await supabase
@@ -669,6 +699,7 @@ export async function updateBastHandover(
     })
     .eq("id", bastId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("handover_reports");
 }
 
 export async function deleteBastHandovers(bastIds: string[]): Promise<void> {
@@ -679,6 +710,7 @@ export async function deleteBastHandovers(bastIds: string[]): Promise<void> {
       if (inv.bast_id && idSet.has(inv.bast_id)) inv.bast_id = null;
     });
     demoStore.handoverReports = demoStore.handoverReports.filter((h) => !idSet.has(h.id));
+    invalidateAndNotifyDataChange("handover_reports");
     return;
   }
   const { error: invErr } = await supabase
@@ -689,4 +721,5 @@ export async function deleteBastHandovers(bastIds: string[]): Promise<void> {
 
   const { error } = await supabase.from("handover_reports").delete().in("id", bastIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("handover_reports");
 }

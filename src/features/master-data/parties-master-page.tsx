@@ -3,6 +3,7 @@ import { BriefcaseIcon, Building2Icon, UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { ConfirmActionDialog } from "@/components/shared/confirm-dialog";
 import { PageLoader } from "@/components/ui/loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -67,6 +68,12 @@ export function PartiesMasterPage() {
   React.useEffect(() => {
     void reload(true);
   }, [reload]);
+
+  useRealtimeSync(() => reload(false), [
+    "vendors",
+    "customers",
+    "products_services",
+  ]);
 
   async function confirmDelete() {
     if (!deleteTarget) return;

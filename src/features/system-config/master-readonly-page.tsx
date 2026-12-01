@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { cn } from "@/lib/utils";
 import { MonetaryCell } from "@/components/shared/monetary-cell";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -119,36 +120,45 @@ export function MasterReadonlyPage() {
     }
   }
 
-  React.useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [a, p, v, c, comp] = await Promise.all([
-          listAccounts(),
-          listProjects(),
-          listVendors(),
-          listCustomers(),
-          getCompanyProfile(),
-        ]);
-        setAccounts(a);
-        setProjects(p.projects);
-        setVendors(v);
-        setCustomers(c);
-        setJournalLockEnabled(Boolean(comp.journal_lock_enabled ?? true));
-        setAutoClosingEnabled(Boolean(comp.auto_closing_enabled ?? false));
-        setPph23Enabled(Boolean(comp.pph_enabled ?? false));
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Gagal memuat konfigurasi sistem.",
-        );
-      } finally {
-        setLoading(false);
-      }
+  const loadMasterData = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [a, p, v, c, comp] = await Promise.all([
+        listAccounts(),
+        listProjects(),
+        listVendors(),
+        listCustomers(),
+        getCompanyProfile(),
+      ]);
+      setAccounts(a);
+      setProjects(p.projects);
+      setVendors(v);
+      setCustomers(c);
+      setJournalLockEnabled(Boolean(comp.journal_lock_enabled ?? true));
+      setAutoClosingEnabled(Boolean(comp.auto_closing_enabled ?? false));
+      setPph23Enabled(Boolean(comp.pph_enabled ?? false));
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat konfigurasi sistem.",
+      );
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
   }, []);
+
+  React.useEffect(() => {
+    void loadMasterData(true);
+  }, [loadMasterData]);
+
+  useRealtimeSync(() => loadMasterData(false), [
+    "accounts",
+    "projects",
+    "vendors",
+    "customers",
+    "company_profile",
+  ]);
 
   if (loading) {
     return (

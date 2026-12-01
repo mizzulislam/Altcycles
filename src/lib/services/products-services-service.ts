@@ -1,3 +1,4 @@
+import { invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import type { ServiceProductRow } from "@/types/database.types";
 
 const STORAGE_KEY = "altcycles_company_services_products";
@@ -110,6 +111,7 @@ export async function saveServiceProduct(
       };
       current[idx] = updated;
       saveToStorage(current);
+      invalidateAndNotifyDataChange("products_services");
       return Promise.resolve(updated);
     }
   }
@@ -130,6 +132,7 @@ export async function saveServiceProduct(
 
   const nextList = [newItem, ...current];
   saveToStorage(nextList);
+  invalidateAndNotifyDataChange("products_services");
   return Promise.resolve(newItem);
 }
 
@@ -137,5 +140,6 @@ export async function deleteServiceProduct(id: string): Promise<void> {
   const current = loadFromStorage();
   const nextList = current.filter((item) => item.id !== id);
   saveToStorage(nextList);
+  invalidateAndNotifyDataChange("products_services");
   return Promise.resolve();
 }

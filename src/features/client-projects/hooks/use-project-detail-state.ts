@@ -2,6 +2,7 @@ import * as React from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { roundRupiah } from "@/lib/formatters";
 import {
   getCompanyProfile,
@@ -233,6 +234,21 @@ export function useProjectDetailState() {
       setLoading(false);
     }
   }, [projectId]);
+
+  useRealtimeSync(reload, [
+    "projects",
+    "quotations",
+    "client_purchase_orders",
+    "project_documents",
+    "milestones",
+    "progress_reports",
+    "uat_checklists",
+    "handover_reports",
+    "project_progress",
+    "sales_invoices",
+    "receipts",
+    "journals",
+  ]);
 
   React.useEffect(() => {
     void reload();

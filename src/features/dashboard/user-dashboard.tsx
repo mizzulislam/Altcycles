@@ -10,6 +10,7 @@ import {
 import { PageLoader } from "@/components/ui/loader";
 import { useAuth } from "@/features/auth/auth-context";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { listProjects } from "@/lib/data-service";
 import {
   getProfitSharingBundle,
@@ -81,27 +82,37 @@ export function UserDashboardPage() {
     });
   }, [requests, periodFilter, filterStartDate, filterEndDate]);
 
-  React.useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [prjRes, poRes, paRes, psRes] = await Promise.all([
-          listProjects(),
-          listPurchaseOrders(),
-          listPaymentRequests(),
-          getProfitSharingBundle(),
-        ]);
-        setProjects(prjRes.projects);
-        setPos(poRes.orders);
-        setRequests(paRes.requests);
-        setSharingLines(psRes.lines);
-        setSharingResults(psRes.results);
-      } finally {
-        setLoading(false);
-      }
+  const loadUserDashboard = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [prjRes, poRes, paRes, psRes] = await Promise.all([
+        listProjects(),
+        listPurchaseOrders(),
+        listPaymentRequests(),
+        getProfitSharingBundle(),
+      ]);
+      setProjects(prjRes.projects);
+      setPos(poRes.orders);
+      setRequests(paRes.requests);
+      setSharingLines(psRes.lines);
+      setSharingResults(psRes.results);
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
   }, []);
+
+  React.useEffect(() => {
+    void loadUserDashboard(true);
+  }, [loadUserDashboard]);
+
+  useRealtimeSync(() => loadUserDashboard(false), [
+    "projects",
+    "project_members",
+    "purchase_orders",
+    "payment_requests",
+    "profit_sharing_results",
+    "profit_sharing_lines",
+  ]);
 
   if (loading) {
     return (

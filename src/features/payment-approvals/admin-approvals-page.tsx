@@ -5,6 +5,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { useLanguage } from "@/lib/i18n";
 import { listAccounts, listProfiles, listProjects } from "@/lib/data-service";
 import { listPaymentRequests } from "@/lib/operations-service";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   AccountRow,
   AttachmentRow,
@@ -69,6 +70,14 @@ export function AdminApprovalsPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, [
+    "payment_requests",
+    "attachments",
+    "projects",
+    "vendors",
+    "accounts",
+  ]);
 
   const cashAccounts = React.useMemo(
     () =>

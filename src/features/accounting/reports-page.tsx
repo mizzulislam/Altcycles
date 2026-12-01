@@ -24,6 +24,7 @@ import {
   listProjects,
 } from "@/lib/data-service";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { ExportDownloadMenu } from "@/components/shared/export-download-menu";
 import { CardHeaderWithInfo } from "@/components/shared/card-header-with-info";
 import { listJournalsWithLines } from "@/lib/operations-service";
@@ -116,33 +117,47 @@ export function AccountingReportsPage({
     if (externalProjectFilter) setProjectFilter(externalProjectFilter);
   }, [externalStartDate, externalEndDate, externalProjectFilter]);
 
-  React.useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const [accs, jRes, prjRes, comp] = await Promise.all([
-          listAccounts(),
-          listJournalsWithLines(),
-          listProjects(),
-          getCompanyProfile(),
-        ]);
-        setAccounts(accs);
-        setJournals(jRes.journals);
-        setLines(jRes.lines);
-        setProjects(prjRes.projects);
-        setCompany(comp);
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Gagal memuat laporan keuangan.",
-        );
-      } finally {
-        setLoading(false);
-      }
+  const loadReports = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [accs, jRes, prjRes, comp] = await Promise.all([
+        listAccounts(),
+        listJournalsWithLines(),
+        listProjects(),
+        getCompanyProfile(),
+      ]);
+      setAccounts(accs);
+      setJournals(jRes.journals);
+      setLines(jRes.lines);
+      setProjects(prjRes.projects);
+      setCompany(comp);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat laporan keuangan.",
+      );
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
   }, []);
+
+  React.useEffect(() => {
+    void loadReports(true);
+  }, [loadReports]);
+
+  useRealtimeSync(() => loadReports(false), [
+    "journals",
+    "journal_lines",
+    "accounts",
+    "periods",
+    "projects",
+    "payment_requests",
+    "sales_invoices",
+    "receipts",
+    "profit_sharing_results",
+    "fixed_assets",
+  ]);
 
   const postableAccounts = React.useMemo(
     () => accounts.filter((a) => a.is_postable),

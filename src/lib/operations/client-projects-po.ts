@@ -1,5 +1,6 @@
 import { appendDemoAudit, demoStore, getDemoActor } from "@/lib/data-service";
 import { roundRupiah } from "@/lib/formatters";
+import { invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
 import { isDemoMode, supabase } from "@/lib/supabase";
 import type { ClientPoStatus } from "@/types/database.types";
 
@@ -29,6 +30,7 @@ export async function verifyClientPurchaseOrder(params: {
       cpo.verified_at = new Date().toISOString();
       cpo.rejection_note = params.rejectionNote?.trim() || "Ditolak";
     }
+    invalidateAndNotifyDataChange("client_purchase_orders");
     return;
   }
 
@@ -39,6 +41,7 @@ export async function verifyClientPurchaseOrder(params: {
     p_rejection_note: params.rejectionNote ?? null,
   });
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("client_purchase_orders");
 }
 
 export async function updateClientPurchaseOrder(
@@ -59,6 +62,7 @@ export async function updateClientPurchaseOrder(
     cpo.client_email = input.clientEmail.trim();
     cpo.po_value = roundRupiah(input.poValue);
     cpo.status = input.status;
+    invalidateAndNotifyDataChange("client_purchase_orders");
     return;
   }
   const { error } = await supabase
@@ -72,6 +76,7 @@ export async function updateClientPurchaseOrder(
     })
     .eq("id", cpoId);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("client_purchase_orders");
 }
 
 export async function deleteClientPurchaseOrders(cpoIds: string[]): Promise<void> {
@@ -79,6 +84,7 @@ export async function deleteClientPurchaseOrders(cpoIds: string[]): Promise<void
   if (isDemoMode || !supabase) {
     const idSet = new Set(cpoIds);
     demoStore.clientPos = demoStore.clientPos.filter((c) => !idSet.has(c.id));
+    invalidateAndNotifyDataChange("client_purchase_orders");
     return;
   }
   const { error } = await supabase
@@ -86,4 +92,5 @@ export async function deleteClientPurchaseOrders(cpoIds: string[]): Promise<void
     .delete()
     .in("id", cpoIds);
   if (error) throw new Error(error.message);
+  invalidateAndNotifyDataChange("client_purchase_orders");
 }

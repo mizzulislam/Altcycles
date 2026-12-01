@@ -44,6 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getAuditLogDetail, listAuditLogsSummary } from "@/lib/data-service";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { formatDateTimeID } from "@/lib/formatters";
 import type { AuditLogRow } from "@/types/database.types";
 import { PageHeader } from "@/components/shared/page-header";
@@ -91,30 +92,27 @@ export function AuditTrailPage() {
     }
   }, []);
 
-  React.useEffect(() => {
-    let mounted = true;
-    async function load() {
-      setLoading(true);
-      try {
-        const data = await listAuditLogsSummary(300);
-        if (mounted) setLogs(data);
-      } catch (err) {
-        if (mounted) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : tRef.current("settings:audit.loading", "Gagal memuat riwayat audit trail."),
-          );
-        }
-      } finally {
-        if (mounted) setLoading(false);
-      }
+  const loadLogs = React.useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const data = await listAuditLogsSummary(300);
+      setLogs(data);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tRef.current("settings:audit.loading", "Gagal memuat riwayat audit trail."),
+      );
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    void load();
-    return () => {
-      mounted = false;
-    };
   }, []);
+
+  React.useEffect(() => {
+    void loadLogs(true);
+  }, [loadLogs]);
+
+  useRealtimeSync(() => loadLogs(false));
 
   // Pra-indeks teks pencarian & timestamp sekali saat daftar log berubah (eliminasi O(N log N) Date.parse di comparator)
   const indexedLogs = React.useMemo(

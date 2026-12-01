@@ -1,6 +1,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { useSidebarCollapsed } from "@/components/layout/portal-shell";
 import { ConfirmActionDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
@@ -67,6 +68,15 @@ export function ProjectsPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, [
+    "projects",
+    "project_members",
+    "customers",
+    "profiles",
+    "client_purchase_orders",
+    "sales_invoices",
+  ]);
 
   const filteredProjects = React.useMemo(() => {
     const list = projects.filter((p) => {

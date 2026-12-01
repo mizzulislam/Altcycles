@@ -19,7 +19,7 @@ import { FullScreenLoader, PageLoader } from "@/components/ui/loader";
 import { GameDialogProvider } from "@/components/shared/game-dialog";
 import { portalHomeForRole, useAuth } from "@/features/auth/auth-context";
 import { useLanguage } from "@/lib/i18n";
-import { initSupabaseRealtimeSync } from "@/lib/realtime-cache";
+import { initSupabaseRealtimeSync, useRealtimeSync } from "@/lib/realtime-cache";
 import { OverlayPageScrollbar } from "./overlay-page-scrollbar";
 import {
   listMyNotifications,
@@ -189,6 +189,13 @@ export function PortalShell() {
       void loadNotifications();
     }
   }, [profile, loadNotifications]);
+
+  useRealtimeSync(
+    () => {
+      if (profile) void loadNotifications();
+    },
+    ["notifications", "payment_requests", "client_purchase_orders"],
+  );
 
   // Handle Klik di Luar & Escape untuk Popover User Menu dan Dropdown Mode Aktif
   React.useEffect(() => {

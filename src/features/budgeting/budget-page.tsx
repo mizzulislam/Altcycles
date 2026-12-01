@@ -64,6 +64,7 @@ import {
   saveProjectBudget,
 } from "@/lib/operations-service";
 import { downloadPdfBytes, generateDocumentPdf } from "@/lib/pdf-generator";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import type {
   AccountRow,
   BudgetComparisonRow,
@@ -144,6 +145,14 @@ export function BudgetPage({ mode }: { mode: "user" | "admin" }) {
   React.useEffect(() => {
     void loadComparison();
   }, [loadComparison]);
+
+  useRealtimeSync(loadComparison, [
+    "budgets",
+    "projects",
+    "journals",
+    "purchase_orders",
+    "accounts",
+  ]);
 
   function openBudgetEditor(isFromEdit = false) {
     setIsEditSource(isFromEdit);

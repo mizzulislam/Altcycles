@@ -20,6 +20,7 @@ import {
   uploadCompanyPkpProof,
 } from "@/lib/data-service";
 import { useLanguage } from "@/lib/i18n";
+import { useRealtimeSync } from "@/lib/realtime-cache";
 import { cn } from "@/lib/utils";
 import type {
   CompanyProfileRow,
@@ -118,6 +119,8 @@ export function CompanyProfilePage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  useRealtimeSync(reload, ["company_profile"]);
 
   async function handleSaveCompany(e: React.FormEvent) {
     e.preventDefault();
