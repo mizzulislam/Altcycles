@@ -103,7 +103,10 @@ export interface ProjectDetailActionDialogsProps {
   bakpApprovedNow: boolean;
   setBakpApprovedNow: (val: boolean) => void;
   savingBakp: boolean;
-  onCreateBakp: (e: FormEvent) => Promise<void>;
+  onCreateBakp: (
+    e: FormEvent,
+    deliverables?: Array<{ name: string; status: string; weight_pct?: number }>,
+  ) => Promise<void>;
   uatDialogOpen: boolean;
   setUatDialogOpen: (open: boolean) => void;
   uatDate: string;

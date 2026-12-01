@@ -310,7 +310,13 @@ export async function createBakpReport(input: {
   billableAmount: number;
   findingsNotes: string;
   approveImmediately: boolean;
+  deliverables?: Array<{ name: string; status: string; weight_pct?: number }>;
 }): Promise<ProgressReportRow> {
+  const deliverablesPayload =
+    input.deliverables && input.deliverables.length > 0
+      ? input.deliverables
+      : [{ name: "Deliverable Termin sesuai SoW", status: "Selesai" }];
+
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
     const now = new Date().toISOString();
@@ -322,7 +328,7 @@ export async function createBakpReport(input: {
       milestone_id: input.milestoneId,
       cumulative_percentage: input.cumulativePercentage,
       billable_amount: roundRupiah(input.billableAmount),
-      deliverables_json: [{ name: "Deliverable Termin sesuai SoW", status: "Selesai" }],
+      deliverables_json: deliverablesPayload,
       findings_notes: input.findingsNotes.trim() || null,
       status: input.approveImmediately ? "approved_by_client" : "draft",
       signed_storage_path: input.approveImmediately ? "demo/bakp-signed.pdf" : null,
@@ -354,7 +360,7 @@ export async function createBakpReport(input: {
       milestone_id: input.milestoneId,
       cumulative_percentage: input.cumulativePercentage,
       billable_amount: roundRupiah(input.billableAmount),
-      deliverables_json: [{ name: "Deliverable Termin sesuai SoW", status: "Selesai" }],
+      deliverables_json: deliverablesPayload,
       findings_notes: input.findingsNotes.trim() || null,
       status: input.approveImmediately ? "approved_by_client" : "draft",
       approved_at: input.approveImmediately ? new Date().toISOString() : null,

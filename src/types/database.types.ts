@@ -710,6 +710,8 @@ export type ProjectDocumentRow = {
   updated_at: string;
 };
 
+export type MilestoneTriggerType = "dp" | "progress" | "milestone" | "final_settlement";
+
 export type MilestoneRow = {
   id: string;
   project_id: string;
@@ -717,6 +719,8 @@ export type MilestoneRow = {
   name: string;
   is_down_payment: boolean;
   is_final_settlement: boolean;
+  trigger_type?: MilestoneTriggerType;
+  target_progress_pct?: number | null;
   percentage: number;
   amount: number;
   achievement_criteria: string | null;

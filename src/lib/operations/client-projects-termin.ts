@@ -24,6 +24,8 @@ export async function saveProjectMilestonesSchedule(
   projectId: string,
   items: Array<{
     name: string;
+    triggerType?: "dp" | "progress" | "milestone" | "final_settlement";
+    targetProgressPct?: number | null;
     isDownPayment: boolean;
     isFinalSettlement: boolean;
     percentage: number;
@@ -36,6 +38,20 @@ export async function saveProjectMilestonesSchedule(
     throw new Error(
       `Total persentase termin per proyek harus tepat 100% (saat ini: ${sumPct}%) (BR-17).`,
     );
+  }
+
+  for (const it of items) {
+    if (
+      it.triggerType === "progress" &&
+      (it.targetProgressPct == null ||
+        !Number.isFinite(it.targetProgressPct) ||
+        it.targetProgressPct <= 0 ||
+        it.targetProgressPct > 100)
+    ) {
+      throw new Error(
+        `Termin "${it.name || "Progres"}" berbasis progres proyek wajib mengisi Target Progres (%) antara 1% hingga 100%.`,
+      );
+    }
   }
 
   if (isDemoMode || !supabase) {
@@ -66,13 +82,27 @@ export async function saveProjectMilestonesSchedule(
     }
     demoStore.milestones = demoStore.milestones.filter((m) => m.project_id !== projectId);
     items.forEach((it, idx) => {
+      const resolvedTrigger =
+        it.triggerType ??
+        (it.isDownPayment
+          ? "dp"
+          : it.isFinalSettlement
+            ? "final_settlement"
+            : "progress");
       demoStore.milestones.push({
         id: crypto.randomUUID(),
         project_id: projectId,
         sequence_no: idx + 1,
         name: it.name.trim(),
-        is_down_payment: it.isDownPayment,
-        is_final_settlement: it.isFinalSettlement,
+        is_down_payment: resolvedTrigger === "dp" || it.isDownPayment,
+        is_final_settlement: resolvedTrigger === "final_settlement" || it.isFinalSettlement,
+        trigger_type: resolvedTrigger,
+        target_progress_pct:
+          resolvedTrigger === "progress"
+            ? (it.targetProgressPct ?? null)
+            : resolvedTrigger === "final_settlement"
+              ? 100
+              : null,
         percentage: it.percentage,
         amount: roundRupiah(it.amount),
         achievement_criteria: it.achievementCriteria.trim() || null,
@@ -88,14 +118,30 @@ export async function saveProjectMilestonesSchedule(
 
   const { error } = await supabase.rpc("save_project_milestones", {
     p_project_id: projectId,
-    p_milestones: items.map((it) => ({
-      name: it.name.trim(),
-      is_down_payment: it.isDownPayment,
-      is_final_settlement: it.isFinalSettlement,
-      percentage: it.percentage,
-      amount: roundRupiah(it.amount),
-      achievement_criteria: it.achievementCriteria.trim(),
-    })),
+    p_milestones: items.map((it) => {
+      const resolvedTrigger =
+        it.triggerType ??
+        (it.isDownPayment
+          ? "dp"
+          : it.isFinalSettlement
+            ? "final_settlement"
+            : "progress");
+      return {
+        name: it.name.trim(),
+        is_down_payment: resolvedTrigger === "dp" || it.isDownPayment,
+        is_final_settlement: resolvedTrigger === "final_settlement" || it.isFinalSettlement,
+        trigger_type: resolvedTrigger,
+        target_progress_pct:
+          resolvedTrigger === "progress"
+            ? (it.targetProgressPct ?? null)
+            : resolvedTrigger === "final_settlement"
+              ? 100
+              : null,
+        percentage: it.percentage,
+        amount: roundRupiah(it.amount),
+        achievement_criteria: it.achievementCriteria.trim(),
+      };
+    }),
   });
   if (error) throw new Error(error.message);
   invalidateAndNotifyDataChange("milestones");

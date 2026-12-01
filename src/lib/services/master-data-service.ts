@@ -449,10 +449,22 @@ export async function saveProject(
       });
       appendDemoAudit(actor, "UPDATE", "projects", target.id, before, target);
     } else {
-      const nextSeq = demoStore.projects.length + 1;
+      const yr = new Date().getFullYear();
+      const prefix = `PRJ/ALT/${yr}/`;
+      const usedNums = new Set(
+        demoStore.projects
+          .map((p) => {
+            if (!p.code.startsWith(prefix)) return 0;
+            const tail = Number.parseInt(p.code.slice(prefix.length), 10);
+            return Number.isFinite(tail) ? tail : 0;
+          })
+          .filter((n) => n > 0),
+      );
+      let nextSeq = 1;
+      while (usedNums.has(nextSeq)) nextSeq += 1;
       const code =
         projectFields.code?.trim() ||
-        `PRJ/ALT/${new Date().getFullYear()}/${String(nextSeq).padStart(3, "0")}`;
+        `${prefix}${String(nextSeq).padStart(3, "0")}`;
       const created: ProjectRow = {
         id: crypto.randomUUID(),
         code,
@@ -503,22 +515,54 @@ export async function saveProject(
     const { error } = await supabase.from("projects").update(patch).eq("id", id!);
     if (error) throw new Error(error.message);
   } else {
-    let code = projectFields.code?.trim();
-    if (!code) {
-      const { data: genCode, error: seqErr } = await supabase.rpc(
-        "next_doc_number",
-        { p_doc_type: "PRJ" },
-      );
-      if (seqErr) throw new Error(seqErr.message);
-      code = genCode;
+    const manualCode = projectFields.code?.trim();
+    if (manualCode) {
+      const { data, error } = await supabase
+        .from("projects")
+        .insert({ ...projectFields, code: manualCode })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      savedId = data.id;
+    } else {
+      // Auto-generate kode dengan retry otomatis bila counter sempat di-reset sementara kode lama masih ada
+      let insertedId: string | null = null;
+      let lastErrMsg = "";
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const { data: genCode, error: seqErr } = await supabase.rpc(
+          "next_doc_number",
+          { p_doc_type: "PRJ" },
+        );
+        if (seqErr) throw new Error(seqErr.message);
+
+        const { data, error } = await supabase
+          .from("projects")
+          .insert({ ...projectFields, code: genCode })
+          .select("id")
+          .single();
+
+        if (!error && data) {
+          insertedId = data.id;
+          break;
+        }
+        const errCode = (error as { code?: string } | null)?.code;
+        const msg = error?.message ?? "";
+        lastErrMsg = msg;
+        const isDuplicateCode =
+          errCode === "23505" ||
+          msg.toLowerCase().includes("duplicate key") ||
+          msg.toLowerCase().includes("projects_code_key");
+        if (!isDuplicateCode) {
+          throw new Error(msg || "Gagal membuat proyek baru.");
+        }
+      }
+      if (!insertedId) {
+        throw new Error(
+          lastErrMsg || "Gagal menerbitkan kode proyek unik. Silakan coba lagi.",
+        );
+      }
+      savedId = insertedId;
     }
-    const { data, error } = await supabase
-      .from("projects")
-      .insert({ ...projectFields, code })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    savedId = data.id;
   }
 
   if (memberUserIds && savedId) {
@@ -598,4 +642,5 @@ export async function deleteProjects(projectIds: string[]): Promise<void> {
     throw new Error(error.message);
   }
   invalidateAndNotifyDataChange("projects");
+  invalidateAndNotifyDataChange("doc_sequences");
 }

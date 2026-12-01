@@ -258,43 +258,149 @@ export function useProjectDetailState() {
     if (!project || !bundle) return;
     if (bundle.milestones.length > 0) {
       setDraftMilestones(
-        bundle.milestones.map((m) => ({
-          name: m.name,
-          isDownPayment: m.is_down_payment,
-          isFinalSettlement: m.is_final_settlement,
-          percentage: m.percentage,
-          amount: m.amount,
-          achievementCriteria: m.achievement_criteria ?? "",
-        })),
+        bundle.milestones.map((m) => {
+          const resolvedTrigger =
+            m.trigger_type === "dp" ||
+            m.trigger_type === "progress" ||
+            m.trigger_type === "final_settlement"
+              ? m.trigger_type
+              : m.is_down_payment
+                ? "dp"
+                : m.is_final_settlement
+                  ? "final_settlement"
+                  : "progress";
+          return {
+            name: m.name,
+            triggerType: resolvedTrigger,
+            targetProgressPct:
+              resolvedTrigger === "progress"
+                ? (m.target_progress_pct ?? m.percentage)
+                : resolvedTrigger === "final_settlement"
+                  ? 100
+                  : null,
+            isDownPayment: resolvedTrigger === "dp" || m.is_down_payment,
+            isFinalSettlement:
+              resolvedTrigger === "final_settlement" || m.is_final_settlement,
+            percentage: m.percentage,
+            amount: m.amount,
+            achievementCriteria: m.achievement_criteria ?? "",
+          };
+        }),
       );
     } else {
       const val = project.contract_value;
-      setDraftMilestones([
-        {
-          name: "Termin 1 (Uang Muka / DP)",
-          isDownPayment: true,
-          isFinalSettlement: false,
-          percentage: 25,
-          amount: roundRupiah(val * 0.25),
-          achievementCriteria: "Penandatanganan SPK & Verifikasi PO Klien",
-        },
-        {
-          name: "Termin 2 (Progres Pengembangan)",
-          isDownPayment: false,
-          isFinalSettlement: false,
-          percentage: 37.5,
-          amount: roundRupiah(val * 0.375),
-          achievementCriteria: "Persetujuan BAKP Modul Inti",
-        },
-        {
-          name: "Termin 3 (Pelunasan Akhir)",
-          isDownPayment: false,
-          isFinalSettlement: true,
-          percentage: 37.5,
-          amount: val - roundRupiah(val * 0.25) - roundRupiah(val * 0.375),
-          achievementCriteria: "UAT Diterima & BAST Ditandatangani",
-        },
-      ]);
+      const targetCount = Math.max(1, Math.round(project.term_count || 1));
+
+      if (targetCount === 1) {
+        setDraftMilestones([
+          {
+            name: "Termin 1 (Pembayaran Penuh / Pelunasan)",
+            triggerType: "final_settlement",
+            targetProgressPct: 100,
+            isDownPayment: false,
+            isFinalSettlement: true,
+            percentage: 100,
+            amount: val,
+            achievementCriteria: "UAT Diterima & BAST Ditandatangani",
+          },
+        ]);
+      } else if (targetCount === 2) {
+        const dpAmount = roundRupiah(val * 0.5);
+        setDraftMilestones([
+          {
+            name: "Termin 1 (Uang Muka / DP)",
+            triggerType: "dp",
+            targetProgressPct: null,
+            isDownPayment: true,
+            isFinalSettlement: false,
+            percentage: 50,
+            amount: dpAmount,
+            achievementCriteria: "Penandatanganan SPK & Verifikasi PO Klien",
+          },
+          {
+            name: "Termin 2 (Pelunasan Akhir)",
+            triggerType: "final_settlement",
+            targetProgressPct: 100,
+            isDownPayment: false,
+            isFinalSettlement: true,
+            percentage: 50,
+            amount: val - dpAmount,
+            achievementCriteria: "UAT Diterima & BAST Ditandatangani",
+          },
+        ]);
+      } else if (targetCount === 3) {
+        const dpAmt = roundRupiah(val * 0.25);
+        const midAmt = roundRupiah(val * 0.375);
+        setDraftMilestones([
+          {
+            name: "Termin 1 (Uang Muka / DP)",
+            triggerType: "dp",
+            targetProgressPct: null,
+            isDownPayment: true,
+            isFinalSettlement: false,
+            percentage: 25,
+            amount: dpAmt,
+            achievementCriteria: "Penandatanganan SPK & Verifikasi PO Klien",
+          },
+          {
+            name: "Termin 2 (Progres Pengembangan)",
+            triggerType: "progress",
+            targetProgressPct: 60,
+            isDownPayment: false,
+            isFinalSettlement: false,
+            percentage: 37.5,
+            amount: midAmt,
+            achievementCriteria: "Progres proyek terverifikasi BAKP mencapai 60%",
+          },
+          {
+            name: "Termin 3 (Pelunasan Akhir)",
+            triggerType: "final_settlement",
+            targetProgressPct: 100,
+            isDownPayment: false,
+            isFinalSettlement: true,
+            percentage: 37.5,
+            amount: val - dpAmt - midAmt,
+            achievementCriteria: "UAT Diterima & BAST Ditandatangani",
+          },
+        ]);
+      } else {
+        const basePct = Number((100 / targetCount).toFixed(2));
+        let runningPct = 0;
+        let runningAmt = 0;
+        const generated: DraftMilestone[] = [];
+        for (let i = 0; i < targetCount; i += 1) {
+          const isFirst = i === 0;
+          const isLast = i === targetCount - 1;
+          const pct = isLast ? Number((100 - runningPct).toFixed(2)) : basePct;
+          const amt = isLast ? val - runningAmt : roundRupiah((val * pct) / 100);
+          runningPct = Number((runningPct + pct).toFixed(2));
+          runningAmt += amt;
+          const stepTargetProg = isFirst
+            ? null
+            : isLast
+              ? 100
+              : Math.min(95, Math.round(((i) / (targetCount - 1)) * 100));
+          generated.push({
+            name: isFirst
+              ? "Termin 1 (Uang Muka / DP)"
+              : isLast
+                ? `Termin ${i + 1} (Pelunasan Akhir)`
+                : `Termin ${i + 1} (Progres Tahap ${i})`,
+            triggerType: isFirst ? "dp" : isLast ? "final_settlement" : "progress",
+            targetProgressPct: stepTargetProg,
+            isDownPayment: isFirst,
+            isFinalSettlement: isLast,
+            percentage: pct,
+            amount: amt,
+            achievementCriteria: isFirst
+              ? "Penandatanganan SPK & Verifikasi PO Klien"
+              : isLast
+                ? "UAT Diterima & BAST Ditandatangani"
+                : `Progres proyek terverifikasi BAKP mencapai ${stepTargetProg}%`,
+          });
+        }
+        setDraftMilestones(generated);
+      }
     }
     setMsDialogOpen(true);
   }
@@ -417,6 +523,12 @@ export function useProjectDetailState() {
     if (targetMs) {
       setBakpMilestoneId(targetMs.id);
       setBakpBillable(targetMs.amount);
+      if (
+        targetMs.target_progress_pct != null &&
+        Number(targetMs.target_progress_pct) > 0
+      ) {
+        setBakpCumPct(Number(targetMs.target_progress_pct));
+      }
     } else {
       setBakpMilestoneId("");
       setBakpBillable(0);
@@ -424,7 +536,10 @@ export function useProjectDetailState() {
     setBakpDialogOpen(true);
   }
 
-  async function handleCreateBakp(e: React.FormEvent) {
+  async function handleCreateBakp(
+    e: React.FormEvent,
+    deliverables?: Array<{ name: string; status: string; weight_pct?: number }>,
+  ) {
     e.preventDefault();
     if (!project) return;
     const validMilestone = bundle?.milestones.find(
@@ -446,6 +561,7 @@ export function useProjectDetailState() {
         billableAmount: roundRupiah(bakpBillable),
         findingsNotes: bakpNotes,
         approveImmediately: bakpApprovedNow,
+        deliverables,
       });
       toast.success("Berita Acara Kemajuan Pekerjaan (BAKP) berhasil dibuat.");
       setBakpDialogOpen(false);

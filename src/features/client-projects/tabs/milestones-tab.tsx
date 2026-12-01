@@ -24,6 +24,7 @@ import { getLocalizedMilestoneName, getLocalizedAchievementCriteria } from "@/li
 import { useLanguage } from "@/lib/i18n";
 import {
   MILESTONE_STATUS_META,
+  resolveMilestoneTriggerType,
   RowEditActionButtons,
   SectionEditControls,
   type EditableRecord,
@@ -76,6 +77,14 @@ export function MilestonesTab({
   openRecordProgressDialog,
 }: MilestonesTabProps) {
   const { t, language } = useLanguage();
+
+  const verifiedProgressPct = Math.max(
+    0,
+    ...bundle.bakpList
+      .filter((b) => b.status === "approved_by_client")
+      .map((b) => Number(b.cumulative_percentage) || 0),
+    ...bundle.progressEntries.map((p) => Number(p.cumulative_percentage) || 0),
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -221,6 +230,23 @@ export function MilestonesTab({
                   const isChecked = getSelectedIds("milestones").includes(m.id);
                   const localizedName = getLocalizedMilestoneName(m.name, language);
                   const localizedCriteria = getLocalizedAchievementCriteria(m.achievement_criteria, language);
+                  const triggerType = resolveMilestoneTriggerType(m);
+                  const targetProg =
+                    triggerType === "progress" && m.target_progress_pct != null
+                      ? Number(m.target_progress_pct)
+                      : null;
+                  const isProgressEligible =
+                    targetProg !== null &&
+                    (m.status === "planned" || m.status === "in_progress") &&
+                    verifiedProgressPct >= targetProg;
+                  const triggerHint =
+                    triggerType === "dp"
+                      ? "Uang Muka (DP)"
+                      : triggerType === "final_settlement"
+                        ? "Pelunasan Akhir (BAST)"
+                        : targetProg !== null
+                          ? `Target Progres: >= ${targetProg}%`
+                          : "Termin Progres / BAKP";
 
                   return (
                     <TableRow key={m.id}>
@@ -236,27 +262,41 @@ export function MilestonesTab({
                           />
                         </TableCell>
                       )}
-                      <TableCell className="pl-6 pr-3 py-3.5 text-center text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap tabular-nums">
+                      <TableCell className="align-top pl-6 pr-3 py-3.5 text-center text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap tabular-nums">
                         {m.sequence_no}
                       </TableCell>
-                      <TableCell className="px-3 py-3.5 text-xs sm:text-sm leading-5 font-medium text-foreground">
-                        {localizedName}
+                      <TableCell className="align-top px-3 py-3.5 text-xs sm:text-sm leading-5 font-medium text-foreground">
+                        <div>{localizedName}</div>
+                        <div className="text-[11px] font-normal text-muted-foreground mt-0.5 tabular-nums">
+                          {triggerHint}
+                        </div>
                       </TableCell>
-                      <TableCell className="px-3 py-3.5 text-center text-xs sm:text-sm leading-5 whitespace-nowrap tabular-nums">
+                      <TableCell className="align-top px-3 py-3.5 text-center text-xs sm:text-sm leading-5 whitespace-nowrap tabular-nums">
                         {m.percentage}%
                       </TableCell>
-                      <TableCell className="px-3 py-3.5 whitespace-nowrap">
+                      <TableCell className="align-top px-3 py-3.5 whitespace-nowrap">
                         <MonetaryCell amount={m.amount} />
                       </TableCell>
-                      <TableCell className="px-3 py-3.5 text-xs sm:text-sm leading-5 text-muted-foreground">
+                      <TableCell className="align-top px-3 py-3.5 text-xs sm:text-sm leading-5 text-muted-foreground">
                         {localizedCriteria}
                       </TableCell>
-                      <TableCell className="px-3 py-3.5 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center min-h-5 -my-px">
+                      <TableCell className="align-top px-3 py-3.5 text-center whitespace-nowrap">
+                        <div className="inline-flex flex-col items-center gap-1 -my-px">
                           <StatusBadge
-                            tone={msStatus.tone}
-                            label={statusLabel}
+                            tone={isProgressEligible ? "success" : msStatus.tone}
+                            label={
+                              isProgressEligible
+                                ? `Siap Ditagih (${verifiedProgressPct}%)`
+                                : statusLabel
+                            }
                           />
+                          {targetProg !== null &&
+                          !isProgressEligible &&
+                          (m.status === "planned" || m.status === "in_progress") ? (
+                            <span className="text-[10px] text-muted-foreground tabular-nums">
+                              Progres: {verifiedProgressPct}% / {targetProg}%
+                            </span>
+                          ) : null}
                         </div>
                       </TableCell>
                       {isSectionEditing("milestones") && (

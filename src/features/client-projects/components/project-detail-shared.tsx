@@ -8,6 +8,7 @@ import type {
   ClientPurchaseOrderRow,
   HandoverReportRow,
   MilestoneRow,
+  MilestoneTriggerType,
   ProgressReportRow,
   ProjectDocumentRow,
   ProjectProgressRow,
@@ -17,11 +18,22 @@ import type {
 
 export interface DraftMilestone {
   name: string;
+  triggerType: MilestoneTriggerType;
+  targetProgressPct: number | null;
   isDownPayment: boolean;
   isFinalSettlement: boolean;
   percentage: number;
   amount: number;
   achievementCriteria: string;
+}
+
+export function resolveMilestoneTriggerType(m: Pick<MilestoneRow, "trigger_type" | "is_down_payment" | "is_final_settlement">): MilestoneTriggerType {
+  if (m.trigger_type === "dp" || m.trigger_type === "progress" || m.trigger_type === "final_settlement") {
+    return m.trigger_type;
+  }
+  if (m.is_down_payment) return "dp";
+  if (m.is_final_settlement) return "final_settlement";
+  return "progress";
 }
 
 export const MILESTONE_STATUS_META: Record<string, { label: string; tone: SemanticTone }> = {
