@@ -1,7 +1,8 @@
-import { InfoIcon } from "lucide-react";
+import { CloudUploadIcon, InfoIcon, Loader2Icon } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { PageLoader } from "@/components/ui/loader";
 import { LoginMediaKpiGrid } from "./login-media/login-media-kpi-grid";
 import { LoginMediaPreviewCard } from "./login-media/login-media-preview-card";
@@ -58,6 +59,9 @@ export function LoginMediaPage() {
     handleSave,
     handleToggleActive,
     handleConfirmDelete,
+    base64ItemCount,
+    migratingStorage,
+    handleMigrateBase64ToStorage,
     bannerCount,
     flyerCount,
     medsosCount,
@@ -83,6 +87,29 @@ export function LoginMediaPage() {
       <PageHeader
         title={t("settings:login_media.header_title")}
         description={t("settings:login_media.header_desc")}
+        actions={
+          base64ItemCount > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={migratingStorage}
+              onClick={() => void handleMigrateBase64ToStorage()}
+              className="gap-2 rounded-xl"
+              title="Pindahkan gambar media lama dari database ke Supabase Storage (WebP) untuk menghemat Egress"
+            >
+              {migratingStorage ? (
+                <Loader2Icon className="size-4 animate-spin" />
+              ) : (
+                <CloudUploadIcon className="size-4 text-primary" />
+              )}
+              <span>
+                {migratingStorage
+                  ? "Mengoptimalkan ke Storage..."
+                  : `Optimalkan ${base64ItemCount} Media ke Storage`}
+              </span>
+            </Button>
+          ) : undefined
+        }
       />
 
       {usingLocalFallback ? (

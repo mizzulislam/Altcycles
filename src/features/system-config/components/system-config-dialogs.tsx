@@ -48,7 +48,7 @@ export function SystemConfigDialogs({
         open={confirmPurgeOpen}
         onOpenChange={onOpenChangePurge}
         title="Bersihkan Data Pengujian & Reset Penomoran?"
-        description="Aksi ini akan menghapus seluruh data nomor urut dokumen hasil testing sebelumnya dan mengembalikan urutan penomoran ke awal. Format penomoran dokumen tetap dipertahankan. Gunakan aksi ini hanya saat mode sandbox/testing aktif."
+        description="Aksi ini akan menghapus seluruh data pengajuan pembayaran pengujian yang belum dicairkan (status draf, menunggu persetujuan, ditolak), Purchase Order draf & dibatalkan, serta mengembalikan pencacah nomor urut dokumen ke status awal (#001). Format penomoran dokumen tetap dipertahankan."
         confirmLabel={purging ? "Membersihkan..." : "Ya, Bersihkan Data"}
         destructive
         onConfirm={onConfirmPurge}

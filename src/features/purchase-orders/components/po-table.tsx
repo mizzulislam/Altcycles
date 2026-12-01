@@ -138,8 +138,8 @@ export function PoTable({
 }: PoTableProps) {
   const { t, language } = useLanguage();
 
-  const draftOrders = React.useMemo(
-    () => sortedOrders.filter((p) => p.status === "draft"),
+  const selectableOrders = React.useMemo(
+    () => sortedOrders.filter((p) => p.status === "draft" || p.status === "cancelled"),
     [sortedOrders],
   );
 
@@ -260,21 +260,21 @@ export function PoTable({
                   <div className="flex items-center justify-center">
                     <Checkbox
                       checked={
-                        draftOrders.length > 0 &&
-                        selectedPoIds.length === draftOrders.length
+                        selectableOrders.length > 0 &&
+                        selectedPoIds.length === selectableOrders.length
                       }
                       indeterminate={
                         selectedPoIds.length > 0 &&
-                        selectedPoIds.length < draftOrders.length
+                        selectedPoIds.length < selectableOrders.length
                       }
                       onCheckedChange={(checked) => {
                         if (checked) {
-                          setSelectedPoIds(draftOrders.map((p) => p.id));
+                          setSelectedPoIds(selectableOrders.map((p) => p.id));
                         } else {
                           setSelectedPoIds([]);
                         }
                       }}
-                      aria-label="Pilih semua PO Draf"
+                      aria-label="Pilih semua PO Draf atau Dibatalkan"
                     />
                   </div>
                 </TableHead>
@@ -341,7 +341,7 @@ export function PoTable({
                       <TableCell className="align-top text-center px-3 py-3.5">
                         <Checkbox
                           checked={selectedPoIds.includes(po.id)}
-                          disabled={po.status !== "draft"}
+                          disabled={po.status !== "draft" && po.status !== "cancelled"}
                           onCheckedChange={(checked) => {
                             if (checked === true) {
                               setSelectedPoIds((prev) => [...prev, po.id]);
@@ -392,7 +392,7 @@ export function PoTable({
                             </span>
                           </Button>
                         ) : null}
-                        {isEditing && po.status === "draft" ? (
+                        {isEditing && (po.status === "draft" || po.status === "cancelled") ? (
                           <Button
                             type="button"
                             variant="ghost"

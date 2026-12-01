@@ -1,4 +1,12 @@
-import { cachedQuery, invalidateAndNotifyDataChange } from "@/lib/realtime-cache";
+import {
+  dataUrlToOptimizedStorageUrl,
+  deletePublicImageAssetIfOwned,
+} from "@/lib/asset-utils";
+import {
+  cachedQuery,
+  invalidateAndNotifyDataChange,
+  peekCache,
+} from "@/lib/realtime-cache";
 import { isDemoMode, supabase } from "@/lib/supabase";
 import type {
   AuditLogRow,
@@ -87,7 +95,35 @@ export async function getCompanyProfile(): Promise<CompanyProfileRow> {
           { platform: "TikTok", username: "@altvira.tech" },
         ],
     };
-  });
+  }, { staleMs: 5 * 60_000 });
+}
+
+/**
+ * Query super ringan khusus mengambil status kunci jurnal (`journal_lock_enabled`, ~30 byte)
+ * untuk indikator Mode Testing di header aplikasi tanpa menarik logo/TTD/paraf perusahaan (300+ KB).
+ */
+export async function getJournalLockStatus(): Promise<boolean> {
+  const cachedProfile = peekCache<CompanyProfileRow>("company:profile");
+  if (cachedProfile && typeof cachedProfile.journal_lock_enabled === "boolean") {
+    return cachedProfile.journal_lock_enabled;
+  }
+
+  return cachedQuery(
+    "company:journal_lock",
+    async () => {
+      if (isDemoMode || !supabase) {
+        return demoStore.company.journal_lock_enabled !== false;
+      }
+      const { data, error } = await supabase
+        .from("company_profile")
+        .select("journal_lock_enabled")
+        .eq("id", 1)
+        .single();
+      if (error || !data) return true;
+      return data.journal_lock_enabled !== false;
+    },
+    { staleMs: 5 * 60_000 },
+  );
 }
 
 export interface UploadedPkpProofMetadata {
@@ -370,45 +406,157 @@ export async function setJournalLockStatus(enabled: boolean): Promise<boolean> {
 }
 
 /**
- * Membersihkan seluruh data pengujian dan mereset pencacah nomor urut dokumen (1-Click Purge).
- * Sesuai keputusan resmi pemilik pada KONF-001 & KONF-003.
+ * Membersihkan seluruh data transaksi pengujian (Payment Requests draf/menunggu/ditolak,
+ * Purchase Orders draf/batal) dan mereset pencacah nomor urut dokumen (1-Click Purge Sandbox).
  */
-export async function purgeTestData(): Promise<{ success: boolean; message: string }> {
-  demoStore.counters = [];
-
+export async function purgeTestData(): Promise<{
+  success: boolean;
+  message: string;
+  deletedPayments?: number;
+  deletedPos?: number;
+}> {
   if (isDemoMode || !supabase) {
+    const prevPaCount = demoStore.paymentRequests.length;
+    const paIdsToRemove = new Set(
+      demoStore.paymentRequests
+        .filter((r) => r.status === "draft" || r.status === "submitted" || r.status === "rejected")
+        .map((r) => r.id),
+    );
+    demoStore.paymentRequests = demoStore.paymentRequests.filter((r) => !paIdsToRemove.has(r.id));
+    demoStore.attachments = demoStore.attachments.filter((a) => !paIdsToRemove.has(a.entity_id));
+    const deletedPayments = prevPaCount - demoStore.paymentRequests.length;
+
+    const prevPoCount = demoStore.purchaseOrders.length;
+    const poIdsToRemove = new Set(
+      demoStore.purchaseOrders
+        .filter((p) => p.status === "draft" || p.status === "cancelled")
+        .map((p) => p.id),
+    );
+    demoStore.purchaseOrders = demoStore.purchaseOrders.filter((p) => !poIdsToRemove.has(p.id));
+    demoStore.poItems = demoStore.poItems.filter((i) => !poIdsToRemove.has(i.po_id));
+    const deletedPos = prevPoCount - demoStore.purchaseOrders.length;
+
+    demoStore.counters = [];
+
+    invalidateAndNotifyDataChange("payment_requests");
+    invalidateAndNotifyDataChange("purchase_orders");
     invalidateAndNotifyDataChange("company_profile");
+
+    const parts: string[] = [];
+    if (deletedPayments > 0) parts.push(`${deletedPayments} pengajuan pembayaran`);
+    if (deletedPos > 0) parts.push(`${deletedPos} purchase order draf/batal`);
+
+    const summaryText =
+      parts.length > 0
+        ? `Data pengujian berhasil dibersihkan: ${parts.join(" dan ")} telah dihapus, serta nomor urut dokumen telah direset ke awal.`
+        : "Data pengujian berhasil dibersihkan: nomor urut dokumen telah direset ke awal (tidak ada pengajuan atau PO draf/batal yang tersisa).";
+
     return {
       success: true,
-      message: "Nomor urut dokumen pengujian berhasil di-reset ke status awal (Belum dipakai).",
+      message: summaryText,
+      deletedPayments,
+      deletedPos,
     };
   }
 
+  let deletedPayments = 0;
+  let deletedPos = 0;
+
   try {
+    // 1. Coba panggil RPC purge_sandbox_test_data terlebih dahulu (atomik & aman)
     const { data: rpcData, error: rpcErr } = await (supabase.rpc as unknown as (
       fn: string,
       args?: Record<string, unknown>,
-    ) => Promise<{ data: { success: boolean; message: string } | null; error: { message: string } | null }>)(
-      "reset_doc_sequence_counters",
-      { p_doc_type: null },
-    );
-    if (rpcErr || !rpcData?.success) {
-      const { error: cntErr } = await supabase
+    ) => Promise<{
+      data: {
+        success: boolean;
+        deleted_payment_requests?: number;
+        deleted_purchase_orders?: number;
+        reset_counters?: number;
+      } | null;
+      error: { message: string } | null;
+    }>)("purge_sandbox_test_data");
+
+    if (!rpcErr && rpcData?.success) {
+      deletedPayments = rpcData.deleted_payment_requests ?? 0;
+      deletedPos = rpcData.deleted_purchase_orders ?? 0;
+    } else {
+      // 2. Fallback client-side jika RPC database belum dipasang
+      // A. Hapus payment_requests berstatus draft, submitted, rejected
+      const { data: paRows } = await supabase
+        .from("payment_requests")
+        .select("id")
+        .in("status", ["draft", "submitted", "rejected"]);
+
+      if (paRows && paRows.length > 0) {
+        const paIds = paRows.map((r) => r.id);
+        deletedPayments = paIds.length;
+        try {
+          await supabase.from("attachments").delete().in("entity_id", paIds);
+        } catch {
+          // Abaikan jika tidak ada cascade
+        }
+        await supabase
+          .from("payment_requests")
+          .delete()
+          .in("id", paIds)
+          .in("status", ["draft", "submitted", "rejected"]);
+      }
+
+      // B. Hapus purchase_orders berstatus draft, cancelled
+      const { data: poRows } = await supabase
+        .from("purchase_orders")
+        .select("id")
+        .in("status", ["draft", "cancelled"]);
+
+      if (poRows && poRows.length > 0) {
+        const poIds = poRows.map((p) => p.id);
+        deletedPos = poIds.length;
+        try {
+          await supabase.from("po_items").delete().in("po_id", poIds);
+        } catch {
+          // Abaikan jika cascade
+        }
+        await supabase
+          .from("purchase_orders")
+          .delete()
+          .in("id", poIds)
+          .in("status", ["draft", "cancelled"]);
+      }
+
+      // C. Reset doc_sequence_counters
+      await supabase
         .from("doc_sequence_counters")
         .delete()
         .gte("last_number", 0);
-      if (cntErr) {
-        console.warn("Peringatan saat reset doc_sequence_counters:", cntErr.message);
-      }
     }
   } catch (err) {
-    console.warn("Exception saat reset doc_sequence_counters:", err);
+    console.warn("Exception saat eksekusi purgeTestData:", err);
   }
 
+  // Notifikasi seluruh listener data di aplikasi
+  invalidateAndNotifyDataChange("payment_requests");
+  invalidateAndNotifyDataChange("purchase_orders");
   invalidateAndNotifyDataChange("company_profile");
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("altcycles:data-updated"));
+  }
+
+  const parts: string[] = [];
+  if (deletedPayments > 0) parts.push(`${deletedPayments} pengajuan pembayaran`);
+  if (deletedPos > 0) parts.push(`${deletedPos} purchase order draf/batal`);
+
+  const summaryText =
+    parts.length > 0
+      ? `Data pengujian berhasil dibersihkan: ${parts.join(" dan ")} telah dihapus, serta nomor urut dokumen telah direset ke awal.`
+      : "Data pengujian berhasil dibersihkan: nomor urut dokumen telah direset ke awal (tidak ada pengajuan atau PO draf/batal yang tersisa).";
+
   return {
     success: true,
-    message: "Nomor urut dokumen pengujian berhasil di-reset ke status awal (Belum dipakai).",
+    message: summaryText,
+    deletedPayments,
+    deletedPos,
   };
 }
 
@@ -594,7 +742,7 @@ export async function listActiveLoginMedia(): Promise<LoginMediaItemRow[]> {
     } catch {
       return localItems;
     }
-  });
+  }, { staleMs: 10 * 60_000 });
 }
 
 export async function listAllLoginMedia(): Promise<{
@@ -627,7 +775,7 @@ export async function listAllLoginMedia(): Promise<{
     writeLocalJson(LOGIN_MEDIA_STORAGE_KEY, items);
     writeActiveLoginMediaCache(items.filter((x) => x.is_active));
     return { items, usingLocalFallback: false };
-  });
+  }, { staleMs: 10 * 60_000 });
 }
 
 export async function createLoginMediaItem(input: {
@@ -796,6 +944,10 @@ export async function updateLoginMediaItem(
   }
 
   const updated = data as LoginMediaItemRow;
+  const oldItem = prev.find((x) => x.id === id);
+  if (oldItem && patch.image_url && oldItem.image_url !== updated.image_url) {
+    void deletePublicImageAssetIfOwned(oldItem.image_url);
+  }
   const nextAll = sortLoginMedia([...prev.filter((x) => x.id !== id), updated]);
   writeLocalJson(LOGIN_MEDIA_STORAGE_KEY, nextAll);
   writeActiveLoginMediaCache(nextAll.filter((x) => x.is_active));
@@ -835,6 +987,7 @@ export async function deleteLoginMediaItem(id: string): Promise<void> {
     return;
   }
 
+  const targetBeforeDelete = prev.find((x) => x.id === id);
   const { error } = await supabase.from("login_media_items").delete().eq("id", id);
   if (error) {
     if (isLoginMediaMissingTableError(error.message)) {
@@ -847,10 +1000,59 @@ export async function deleteLoginMediaItem(id: string): Promise<void> {
     throw new Error(error.message);
   }
 
+  if (targetBeforeDelete?.image_url) {
+    void deletePublicImageAssetIfOwned(targetBeforeDelete.image_url);
+  }
+
   const nextAll = prev.filter((x) => x.id !== id);
   writeLocalJson(LOGIN_MEDIA_STORAGE_KEY, nextAll);
   writeActiveLoginMediaCache(nextAll.filter((x) => x.is_active));
   invalidateAndNotifyDataChange("login_media");
+}
+
+/**
+ * Memigrasikan seluruh item `login_media_items` yang masih tersimpan sebagai Base64 (`data:image/...`)
+ * ke bucket publik `altcycles-public-assets` dalam format WebP terkompresi (hemat >95% Egress DB).
+ */
+export async function migrateBase64LoginMediaToStorage(): Promise<{
+  migratedCount: number;
+  totalBase64: number;
+}> {
+  if (isDemoMode || !supabase) {
+    return { migratedCount: 0, totalBase64: 0 };
+  }
+
+  const { data, error } = await supabase
+    .from("login_media_items")
+    .select("*")
+    .order("display_order", { ascending: true });
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as LoginMediaItemRow[];
+  const base64Rows = rows.filter((r) => r.image_url.startsWith("data:image/"));
+  if (base64Rows.length === 0) {
+    return { migratedCount: 0, totalBase64: 0 };
+  }
+
+  let migratedCount = 0;
+  for (const row of base64Rows) {
+    const publicUrl = await dataUrlToOptimizedStorageUrl(row.image_url, {
+      folder: "login-media",
+      maxWidth: 1280,
+      maxHeight: 1600,
+      format: "webp",
+      quality: 0.78,
+    });
+    const { error: updErr } = await supabase
+      .from("login_media_items")
+      .update({ image_url: publicUrl })
+      .eq("id", row.id);
+    if (updErr) throw new Error(updErr.message);
+    migratedCount += 1;
+  }
+
+  invalidateAndNotifyDataChange("login_media");
+  return { migratedCount, totalBase64: base64Rows.length };
 }
 
 export async function listDocSequences(): Promise<{
@@ -875,7 +1077,7 @@ export async function listDocSequences(): Promise<{
       sequences: seqRes.data ?? [],
       counters: cntRes.data ?? [],
     };
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function updateDocSequence(
@@ -992,7 +1194,7 @@ export async function listDocTemplates(): Promise<DocTemplateRow[]> {
       .order("doc_type");
     if (error) throw new Error(error.message);
     return data ?? [];
-  });
+  }, { staleMs: 5 * 60_000 });
 }
 
 export async function updateDocTemplate(
@@ -1087,8 +1289,32 @@ export async function listAuditLogs(
 
 /**
  * Mengambil ringkasan metadata Audit Trail tanpa kolom JSONB `old_data` dan `new_data`
- * untuk kebutuhan grafik/agregasi di Dashboard Super Admin (hemat >90% ukuran payload).
+ * untuk kebutuhan grafik/agregasi dan tabel utama (hemat >95% ukuran payload Egress).
  */
 export async function listAuditLogsSummary(limit = 300): Promise<AuditLogRow[]> {
   return listAuditLogs({ limit, summaryOnly: true });
+}
+
+/**
+ * Mengambil detail penuh 1 baris Audit Trail (`old_data` & `new_data`) secara lazy-load
+ * saat Super Admin menekan tombol Bandingkan. Di-cache 10 menit karena audit_logs bersifat immutable.
+ */
+export async function getAuditLogDetail(id: number): Promise<AuditLogRow | null> {
+  return cachedQuery(
+    `audit_logs:detail:${id}`,
+    async () => {
+      if (isDemoMode || !supabase) {
+        const found = demoStore.auditLogs.find((r) => r.id === id);
+        return found ? structuredClone(found) : null;
+      }
+      const { data, error } = await supabase
+        .from("audit_logs")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as AuditLogRow | null) ?? null;
+    },
+    { staleMs: 10 * 60_000 },
+  );
 }

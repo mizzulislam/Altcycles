@@ -124,7 +124,7 @@ export function CoaAccountsPage({ hideHeader = false }: CoaAccountsPageProps = {
     void reload();
   }, [reload]);
 
-  useRealtimeSync(reload);
+  useRealtimeSync(reload, ["accounts", "fixed_assets"]);
 
   function openNewDialog() {
     setEditingId(undefined);

@@ -1,3 +1,4 @@
+import { uploadPublicImageAsset } from "@/lib/asset-utils";
 import {
   isValidBankAccountNumber,
   isValidNpwp,
@@ -378,45 +379,14 @@ export async function uploadProfileAvatar(file: File): Promise<string> {
     throw new Error("Berkas harus berupa gambar (JPG, PNG, atau WebP).");
   }
 
-  if (isDemoMode || !supabase) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          resolve(reader.result);
-        } else {
-          reject(new Error("Gagal membaca berkas gambar."));
-        }
-      };
-      reader.onerror = () => reject(new Error("Gagal memproses berkas avatar."));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  const { data: authData } = await supabase.auth.getUser();
-  const userId = authData?.user?.id || "user";
-  const ext = file.name.split(".").pop() || "png";
-  const filePath = `avatars/${userId}-${Date.now()}.${ext}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("altcycles-files")
-    .upload(filePath, file, { upsert: true });
-
-  if (uploadError) {
-    // Fallback: Jika bucket belum disiapkan, ubah jadi base64 data URL
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error(uploadError.message));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  const { data: publicUrlData } = supabase.storage
-    .from("altcycles-files")
-    .getPublicUrl(filePath);
-
-  return publicUrlData.publicUrl;
+  const { url } = await uploadPublicImageAsset(file, {
+    folder: "avatars",
+    maxWidth: 512,
+    maxHeight: 512,
+    format: "webp",
+    quality: 0.82,
+  });
+  return url;
 }
 
 export async function listProfiles(): Promise<ProfileRow[]> {
@@ -436,7 +406,7 @@ export async function listProfiles(): Promise<ProfileRow[]> {
       .order("full_name", { ascending: true });
     if (error) throw new Error(error.message);
     return (data ?? []).map((p) => getMergedProfileFields(p) ?? p);
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function createInternalUser(input: {

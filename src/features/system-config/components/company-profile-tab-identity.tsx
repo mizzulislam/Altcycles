@@ -61,6 +61,8 @@ export function CompanyProfileTabIdentity({
               onChange={(next) =>
                 setCompany({ ...company, logo_storage_path: next })
               }
+              storageFolder="company-logos"
+              format="png"
             />
 
             <div className="p-4 rounded-xl bg-muted/20 border border-border/60 flex flex-col justify-between gap-2.5">

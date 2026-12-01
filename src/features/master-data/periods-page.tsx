@@ -101,7 +101,7 @@ export function PeriodsPage({
     void reload();
   }, [reload]);
 
-  useRealtimeSync(reload);
+  useRealtimeSync(reload, ["periods", "journals"]);
 
   const postableAccounts = React.useMemo(
     () => accounts.filter((a) => a.is_postable && a.is_active),

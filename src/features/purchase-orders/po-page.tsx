@@ -415,10 +415,10 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
       <ConfirmActionDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
-        title={t("po:modal_delete.title", "Hapus Purchase Order Draf?")}
+        title={t("po:modal_delete.title", "Hapus Purchase Order Terpilih?")}
         description={t(
           "po:modal_delete.desc",
-          `Apakah Anda yakin ingin menghapus ${selectedPoIds.length} dokumen Purchase Order draf terpilih? Tindakan ini tidak dapat dibatalkan.`,
+          `Apakah Anda yakin ingin menghapus ${selectedPoIds.length} dokumen Purchase Order terpilih? Tindakan ini tidak dapat dibatalkan.`,
         )}
         destructive
         confirmLabel={t("common:action.delete", "Hapus")}
@@ -436,7 +436,7 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
         })}
         description={t(
           "po:modal_delete_single.desc",
-          "Apakah Anda yakin ingin menghapus dokumen Purchase Order draf ini? Tindakan ini tidak dapat dibatalkan.",
+          `Apakah Anda yakin ingin menghapus dokumen Purchase Order ${singleDeleteTarget?.po_number ?? ""} (${singleDeleteTarget?.status === "cancelled" ? "Dibatalkan" : "Draf"})? Tindakan ini tidak dapat dibatalkan.`,
         )}
         destructive
         confirmLabel={t("common:action.delete", "Hapus")}
@@ -447,7 +447,7 @@ export function PurchaseOrdersPage({ mode }: { mode: "user" | "admin" }) {
             toast.success(
               t("po:toast_deleted_single", {
                 number: singleDeleteTarget.po_number,
-                defaultValue: `PO draf ${singleDeleteTarget.po_number} berhasil dihapus.`,
+                defaultValue: `PO ${singleDeleteTarget.po_number} berhasil dihapus.`,
               }),
             );
             setSingleDeleteTarget(null);

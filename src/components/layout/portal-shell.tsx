@@ -25,7 +25,7 @@ import {
   listMyNotifications,
   markAllNotificationsRead,
 } from "@/lib/operations-service";
-import { getCompanyProfile } from "@/lib/data-service";
+import { getJournalLockStatus } from "@/lib/data-service";
 import { cn } from "@/lib/utils";
 import type { NotificationRow, UserRole } from "@/types/database.types";
 import {
@@ -90,19 +90,25 @@ export function PortalShell() {
   React.useEffect(() => {
     let mounted = true;
     const updateTestingMode = () => {
-      void getCompanyProfile().then((cp) => {
-        if (mounted && cp) {
-          setIsTestingMode(cp.journal_lock_enabled === false);
+      void getJournalLockStatus().then((isLocked) => {
+        if (mounted) {
+          setIsTestingMode(!isLocked);
         }
       });
     };
+    const handleDataUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ topic?: string }>).detail;
+      if (!detail?.topic || detail.topic === "company_profile" || detail.topic === "all") {
+        updateTestingMode();
+      }
+    };
     updateTestingMode();
     window.addEventListener("altcycles:journal-lock-changed", updateTestingMode);
-    window.addEventListener("altcycles:data-updated", updateTestingMode);
+    window.addEventListener("altcycles:data-updated", handleDataUpdated);
     return () => {
       mounted = false;
       window.removeEventListener("altcycles:journal-lock-changed", updateTestingMode);
-      window.removeEventListener("altcycles:data-updated", updateTestingMode);
+      window.removeEventListener("altcycles:data-updated", handleDataUpdated);
     };
   }, []);
 

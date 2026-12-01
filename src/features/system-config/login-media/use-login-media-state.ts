@@ -4,6 +4,7 @@ import {
   createLoginMediaItem,
   deleteLoginMediaItem,
   listAllLoginMedia,
+  migrateBase64LoginMediaToStorage,
   updateLoginMediaItem,
 } from "@/lib/data-service";
 import { useLanguage } from "@/lib/i18n";
@@ -37,6 +38,7 @@ export function useLoginMediaState() {
   const [items, setItems] = React.useState<LoginMediaItemRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [usingLocalFallback, setUsingLocalFallback] = React.useState(false);
+  const [migratingStorage, setMigratingStorage] = React.useState(false);
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<
@@ -241,6 +243,35 @@ export function useLoginMediaState() {
     }
   }
 
+  const base64ItemCount = React.useMemo(
+    () => items.filter((it) => it.image_url.startsWith("data:image/")).length,
+    [items],
+  );
+
+  async function handleMigrateBase64ToStorage() {
+    if (migratingStorage) return;
+    setMigratingStorage(true);
+    try {
+      const res = await migrateBase64LoginMediaToStorage();
+      if (res.migratedCount > 0) {
+        toast.success(
+          `${res.migratedCount} gambar media login berhasil dioptimalkan (WebP) dan dipindahkan ke Supabase Storage.`,
+        );
+      } else {
+        toast.info("Seluruh media login sudah tersimpan secara optimal.");
+      }
+      await loadItems();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memigrasikan media login ke Supabase Storage.",
+      );
+    } finally {
+      setMigratingStorage(false);
+    }
+  }
+
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
 
   React.useEffect(() => {
@@ -370,6 +401,9 @@ export function useLoginMediaState() {
     handleSave,
     handleToggleActive,
     handleConfirmDelete,
+    base64ItemCount,
+    migratingStorage,
+    handleMigrateBase64ToStorage,
     bannerCount,
     flyerCount,
     medsosCount,

@@ -23,7 +23,7 @@ export async function listAccounts(): Promise<AccountRow[]> {
       .order("code", { ascending: true });
     if (error) throw new Error(error.message);
     return data ?? [];
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function saveAccount(
@@ -145,7 +145,7 @@ export async function listPeriods(): Promise<PeriodRow[]> {
       .order("month", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function createPeriod(year: number, month: number): Promise<void> {

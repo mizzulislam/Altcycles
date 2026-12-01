@@ -124,7 +124,14 @@ export function useInvoicingPageState() {
     void reload();
   }, [reload]);
 
-  useRealtimeSync(reload);
+  useRealtimeSync(reload, [
+    "sales_invoices",
+    "receipts",
+    "invoice_payments",
+    "projects",
+    "customers",
+    "company_profile",
+  ]);
 
   const customerMap = React.useMemo(
     () => new Map(customers.map((c) => [c.id, c])),

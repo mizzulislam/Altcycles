@@ -1,4 +1,7 @@
+import { isDemoMode, supabase } from "@/lib/supabase";
 import type { CompanyProfileRow, SocialMediaEntry } from "@/types/database.types";
+
+export const PUBLIC_ASSETS_BUCKET = "altcycles-public-assets";
 
 export const DEFAULT_SOCIAL_LINKS: SocialMediaEntry[] = [
   {
@@ -94,6 +97,224 @@ export async function fileToOptimizedDataUrl(
     return canvas.toDataURL("image/png");
   } finally {
     URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * Mengonversi File/Blob gambar menjadi Blob WebP/JPEG/PNG terkompresi via Canvas
+ * untuk diunggah ke Supabase Storage tanpa overhead encoding Base64.
+ */
+export async function fileToOptimizedBlob(
+  file: Blob,
+  options: {
+    maxWidth?: number;
+    maxHeight?: number;
+    format?: "png" | "webp" | "jpeg";
+    quality?: number;
+    maxSizeBytes?: number;
+  } = {},
+): Promise<{ blob: Blob; mimeType: string; ext: string }> {
+  const maxBytes = options.maxSizeBytes ?? 5 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(`Ukuran berkas gambar maksimal ${Math.round(maxBytes / (1024 * 1024))} MB.`);
+  }
+  if (file.type && !file.type.startsWith("image/")) {
+    throw new Error("Berkas harus berupa gambar (PNG, JPG, atau WebP).");
+  }
+
+  const maxWidth = options.maxWidth ?? 1280;
+  const maxHeight = options.maxHeight ?? 1600;
+  const targetFormat = options.format ?? "webp";
+  const quality = Math.min(1, Math.max(0.1, options.quality ?? 0.78));
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Gagal memuat berkas gambar."));
+      el.src = objectUrl;
+    });
+
+    const scale = Math.min(1, maxWidth / (img.width || 1), maxHeight / (img.height || 1));
+    const width = Math.max(1, Math.round((img.width || 1) * scale));
+    const height = Math.max(1, Math.round((img.height || 1) * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas 2D tidak didukung di browser ini.");
+    }
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const canvasToBlob = (mime: string, q?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), mime, q));
+
+    if (targetFormat === "webp") {
+      const webpBlob = await canvasToBlob("image/webp", quality);
+      if (webpBlob && webpBlob.type === "image/webp") {
+        return { blob: webpBlob, mimeType: "image/webp", ext: "webp" };
+      }
+    }
+    if (targetFormat === "jpeg") {
+      const jpgBlob = await canvasToBlob("image/jpeg", quality);
+      if (jpgBlob) {
+        return { blob: jpgBlob, mimeType: "image/jpeg", ext: "jpg" };
+      }
+    }
+    const pngBlob = await canvasToBlob("image/png");
+    if (!pngBlob) {
+      throw new Error("Gagal mengonversi gambar untuk unggahan.");
+    }
+    return { blob: pngBlob, mimeType: "image/png", ext: "png" };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * Mengunggah gambar terkompresi (default WebP) ke bucket publik `altcycles-public-assets`
+ * dengan `cacheControl` 1 tahun agar memanfaatkan CDN Cached Egress & cache browser.
+ * Fallback otomatis ke Data URL terkompresi jika mode demo atau bucket belum diprovisioning.
+ */
+export async function uploadPublicImageAsset(
+  file: File,
+  options: {
+    folder: string;
+    maxWidth?: number;
+    maxHeight?: number;
+    format?: "png" | "webp" | "jpeg";
+    quality?: number;
+  },
+): Promise<{ url: string; uploadedToStorage: boolean }> {
+  const { blob, mimeType, ext } = await fileToOptimizedBlob(file, {
+    maxWidth: options.maxWidth,
+    maxHeight: options.maxHeight,
+    format: options.format ?? "webp",
+    quality: options.quality ?? 0.78,
+  });
+
+  if (isDemoMode || !supabase) {
+    const dataUrl = await fileToOptimizedDataUrl(file, {
+      maxWidth: options.maxWidth,
+      maxHeight: options.maxHeight,
+      format: options.format ?? "webp",
+      quality: options.quality ?? 0.78,
+    });
+    return { url: dataUrl, uploadedToStorage: false };
+  }
+
+  const safeFolder = options.folder.replace(/^\/+|\/+$/g, "") || "misc";
+  const rand = Math.random().toString(36).slice(2, 8);
+  const filePath = `${safeFolder}/${Date.now()}-${rand}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from(PUBLIC_ASSETS_BUCKET)
+    .upload(filePath, blob, {
+      contentType: mimeType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    console.warn(
+      `[asset-utils] Gagal mengunggah ke bucket ${PUBLIC_ASSETS_BUCKET}, fallback ke Data URL:`,
+      uploadErr.message,
+    );
+    const dataUrl = await fileToOptimizedDataUrl(file, {
+      maxWidth: options.maxWidth,
+      maxHeight: options.maxHeight,
+      format: options.format ?? "webp",
+      quality: options.quality ?? 0.78,
+    });
+    return { url: dataUrl, uploadedToStorage: false };
+  }
+
+  const { data: pubData } = supabase.storage
+    .from(PUBLIC_ASSETS_BUCKET)
+    .getPublicUrl(filePath);
+
+  return { url: pubData.publicUrl, uploadedToStorage: true };
+}
+
+/**
+ * Memigrasikan string Base64 `data:image/...` yang sudah ada di DB menjadi berkas WebP
+ * di bucket publik `altcycles-public-assets`.
+ */
+export async function dataUrlToOptimizedStorageUrl(
+  dataUrl: string,
+  options: {
+    folder: string;
+    maxWidth?: number;
+    maxHeight?: number;
+    format?: "png" | "webp" | "jpeg";
+    quality?: number;
+  },
+): Promise<string> {
+  if (!dataUrl.startsWith("data:image/")) {
+    return dataUrl;
+  }
+  if (isDemoMode || !supabase) {
+    return dataUrl;
+  }
+
+  const res = await fetch(dataUrl);
+  const rawBlob = await res.blob();
+  const { blob, mimeType, ext } = await fileToOptimizedBlob(rawBlob, {
+    maxWidth: options.maxWidth ?? 1280,
+    maxHeight: options.maxHeight ?? 1600,
+    format: options.format ?? "webp",
+    quality: options.quality ?? 0.78,
+    maxSizeBytes: 15 * 1024 * 1024,
+  });
+
+  const safeFolder = options.folder.replace(/^\/+|\/+$/g, "") || "misc";
+  const rand = Math.random().toString(36).slice(2, 8);
+  const filePath = `${safeFolder}/${Date.now()}-${rand}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from(PUBLIC_ASSETS_BUCKET)
+    .upload(filePath, blob, {
+      contentType: mimeType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    throw new Error(
+      `Gagal mengunggah ke bucket ${PUBLIC_ASSETS_BUCKET}: ${uploadErr.message}. Pastikan migrasi SQL 0027 telah dijalankan di Supabase.`,
+    );
+  }
+
+  const { data: pubData } = supabase.storage
+    .from(PUBLIC_ASSETS_BUCKET)
+    .getPublicUrl(filePath);
+
+  return pubData.publicUrl;
+}
+
+/**
+ * Menghapus berkas lama di bucket publik `altcycles-public-assets` jika URL berasal dari bucket tersebut
+ * (mencegah penumpukan orphaned files di Storage saat gambar diganti/dihapus).
+ */
+export async function deletePublicImageAssetIfOwned(
+  url: string | null | undefined,
+): Promise<void> {
+  if (!url || isDemoMode || !supabase) return;
+  const marker = `/storage/v1/object/public/${PUBLIC_ASSETS_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return;
+  const relativePath = decodeURIComponent(
+    url.slice(idx + marker.length).split("?")[0] ?? "",
+  );
+  if (!relativePath) return;
+  try {
+    await supabase.storage.from(PUBLIC_ASSETS_BUCKET).remove([relativePath]);
+  } catch {
+    // Non-blocking cleanup
   }
 }
 

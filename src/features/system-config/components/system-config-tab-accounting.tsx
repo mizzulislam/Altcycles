@@ -76,7 +76,7 @@ export function SystemConfigTabAccounting({
                   Bersihkan Data Pengujian & Reset Counter Dokumen
                 </p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Hapus seluruh counter urutan dokumen testing dan kembalikan urutan penomoran ke awal tanpa mempengaruhi format pola penomoran dokumen.
+                  Hapus seluruh transaksi pengujian (pengajuan pembayaran belum cair & PO draf/batal) serta kembalikan urutan penomoran dokumen ke awal tanpa mempengaruhi format pola penomoran.
                 </p>
               </div>
               <Button

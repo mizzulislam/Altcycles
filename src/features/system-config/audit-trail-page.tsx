@@ -4,6 +4,7 @@ import { useLanguage } from "@/lib/i18n";
 import {
   ArrowUpDownIcon,
   EyeIcon,
+  Loader2Icon,
   ShieldAlertIcon,
 } from "lucide-react";
 import { JsonCodeView } from "@/components/shared/json-code-view";
@@ -42,7 +43,7 @@ import {
   TableLoadingRow,
   TableRow,
 } from "@/components/ui/table";
-import { listAuditLogs } from "@/lib/data-service";
+import { getAuditLogDetail, listAuditLogsSummary } from "@/lib/data-service";
 import { formatDateTimeID } from "@/lib/formatters";
 import type { AuditLogRow } from "@/types/database.types";
 import { PageHeader } from "@/components/shared/page-header";
@@ -59,17 +60,43 @@ export function AuditTrailPage() {
   const [pageSize, setPageSize] = React.useState<number>(20);
   const [currentPage, setCurrentPage] = React.useState<number>(1);
   const [selected, setSelected] = React.useState<AuditLogRow | null>(null);
+  const [loadingDetail, setLoadingDetail] = React.useState(false);
+  const selectedIdRef = React.useRef<number | null>(null);
 
   const deferredSearch = React.useDeferredValue(search);
   const tRef = React.useRef(t);
   tRef.current = t;
+
+  const handleOpenCompare = React.useCallback(async (row: AuditLogRow) => {
+    selectedIdRef.current = row.id;
+    setSelected(row);
+    setLoadingDetail(true);
+    try {
+      const full = await getAuditLogDetail(row.id);
+      if (selectedIdRef.current === row.id && full) {
+        setSelected(full);
+      }
+    } catch (err) {
+      if (selectedIdRef.current === row.id) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat detail perbandingan rekaman audit.",
+        );
+      }
+    } finally {
+      if (selectedIdRef.current === row.id) {
+        setLoadingDetail(false);
+      }
+    }
+  }, []);
 
   React.useEffect(() => {
     let mounted = true;
     async function load() {
       setLoading(true);
       try {
-        const data = await listAuditLogs({ limit: 300 });
+        const data = await listAuditLogsSummary(300);
         if (mounted) setLogs(data);
       } catch (err) {
         if (mounted) {
@@ -270,7 +297,7 @@ export function AuditTrailPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => setSelected(row)}
+                            onClick={() => void handleOpenCompare(row)}
                           >
                             <EyeIcon className="size-3.5" />
                             <span>{t("settings:audit.btn_view_diff", "Bandingkan")}</span>
@@ -298,7 +325,11 @@ export function AuditTrailPage() {
       <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) {
+            selectedIdRef.current = null;
+            setSelected(null);
+            setLoadingDetail(false);
+          }
         }}
       >
         <DialogContent className="sm:max-w-3xl">
@@ -312,35 +343,42 @@ export function AuditTrailPage() {
             <span className="font-semibold text-foreground">
               {formatDateTimeID(selected?.created_at)}
             </span>{" "}
-            · {t("settings:audit.col_actor", "Pelaku")}:{" "}
+            - {t("settings:audit.col_actor", "Pelaku")}:{" "}
             <span className="font-semibold text-foreground">
               {selected?.actor_role ?? "sistem"} ({selected?.actor_id ?? "-"})
             </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                {t("settings:audit.modal_before", "Data Sebelum Perubahan (Old State)")}
-              </p>
-              <JsonCodeView
-                data={selected?.old_data}
-                compareWith={selected?.new_data}
-                diffTone="removed"
-                emptyLabel="—"
-              />
+          {loadingDetail ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin text-primary" />
+              <span>Memuat rincian data perbandingan...</span>
             </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                {t("settings:audit.modal_after", "Data Sesudah Perubahan (New State)")}
-              </p>
-              <JsonCodeView
-                data={selected?.new_data}
-                compareWith={selected?.old_data}
-                diffTone="added"
-                emptyLabel="—"
-              />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {t("settings:audit.modal_before", "Data Sebelum Perubahan (Old State)")}
+                </p>
+                <JsonCodeView
+                  data={selected?.old_data}
+                  compareWith={selected?.new_data}
+                  diffTone="removed"
+                  emptyLabel="—"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {t("settings:audit.modal_after", "Data Sesudah Perubahan (New State)")}
+                </p>
+                <JsonCodeView
+                  data={selected?.new_data}
+                  compareWith={selected?.old_data}
+                  diffTone="added"
+                  emptyLabel="—"
+                />
+              </div>
             </div>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

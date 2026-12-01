@@ -271,7 +271,7 @@ export async function deletePaymentRequests(requestIds: string[]): Promise<void>
     const beforeCount = demoStore.paymentRequests.length;
     demoStore.paymentRequests = demoStore.paymentRequests.filter((r) => {
       if (!requestIds.includes(r.id)) return true;
-      if (r.status !== "draft" && r.status !== "submitted") {
+      if (r.status !== "draft" && r.status !== "submitted" && r.status !== "rejected") {
         throw new Error(`Pengajuan ${r.request_number} tidak dapat dihapus karena sudah berstatus ${r.status}.`);
       }
       if (actor.role !== "admin" && actor.role !== "super_admin" && r.requester_id !== actor.id) {
@@ -295,14 +295,20 @@ export async function deletePaymentRequests(requestIds: string[]): Promise<void>
     // Abaikan jika tidak ada lampiran atau cascade
   }
 
-  // 2. Hapus payment_requests berstatus draft / submitted
-  const { error } = await supabase
+  // 2. Hapus payment_requests berstatus draft / submitted / rejected
+  const { error, count } = await supabase
     .from("payment_requests")
-    .delete()
+    .delete({ count: "exact" })
     .in("id", requestIds)
-    .in("status", ["draft", "submitted"]);
+    .in("status", ["draft", "submitted", "rejected"]);
 
   if (error) throw new Error(error.message);
+  if (count === 0 && requestIds.length > 0) {
+    // Apabila baris tidak terhapus (misal RLS database belum diupdate via SQL Editor), lempar error informatif
+    throw new Error(
+      "Gagal menghapus pengajuan dari database. Pastikan migrasi izin hapus pengajuan (RLS) telah dijalankan di Supabase SQL Editor.",
+    );
+  }
   invalidateAndNotifyDataChange("payment_requests");
 }
 

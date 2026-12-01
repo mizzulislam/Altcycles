@@ -59,7 +59,7 @@ export async function listVendors(): Promise<VendorRow[]> {
     }
 
     return baseList.sort((a, b) => a.code.localeCompare(b.code));
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function saveVendor(
@@ -196,7 +196,7 @@ export async function listCustomers(): Promise<CustomerRow[]> {
       signature_storage_path: c.signature_storage_path ?? extMap[c.id]?.signature_storage_path ?? null,
       paraf_storage_path: c.paraf_storage_path ?? extMap[c.id]?.paraf_storage_path ?? null,
     }));
-  });
+  }, { staleMs: 3 * 60_000 });
 }
 
 export async function saveCustomer(

@@ -360,11 +360,11 @@ export async function deletePurchaseOrders(poIds: string[]): Promise<void> {
     const actor = getDemoActor();
     const idSet = new Set(poIds);
     const nonDraft = demoStore.purchaseOrders.filter(
-      (p) => idSet.has(p.id) && p.status !== "draft",
+      (p) => idSet.has(p.id) && p.status !== "draft" && p.status !== "cancelled",
     );
     if (nonDraft.length > 0) {
       throw new Error(
-        "Hanya PO berstatus Draf yang dapat dihapus. PO yang sudah diterbitkan atau selesai terkunci oleh sistem (BR-7).",
+        "Hanya PO berstatus Draf atau Dibatalkan yang dapat dihapus. PO yang sudah diterbitkan atau selesai terkunci oleh sistem (BR-7).",
       );
     }
     demoStore.poItems = demoStore.poItems.filter((i) => !idSet.has(i.po_id));
@@ -387,7 +387,7 @@ export async function deletePurchaseOrders(poIds: string[]): Promise<void> {
     .from("purchase_orders")
     .delete()
     .in("id", poIds)
-    .eq("status", "draft");
+    .in("status", ["draft", "cancelled"]);
   if (error) throw new Error(error.message);
   invalidateAndNotifyDataChange("purchase_orders");
 }

@@ -180,10 +180,11 @@ export function LoginMediaFormDialog({
               emptySubtitle={t("settings:login_media.field_image_empty_desc")}
               value={imageUrlInput}
               onChange={setImageUrlInput}
-              maxWidth={1440}
-              maxHeight={1800}
+              storageFolder="login-media"
+              maxWidth={1280}
+              maxHeight={1600}
               format="webp"
-              quality={0.82}
+              quality={0.78}
               containImage={categoryInput !== "banner"}
               previewHeightClassName="h-44"
             />

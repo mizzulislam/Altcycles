@@ -4,7 +4,10 @@ import { toast } from "sonner";
 import { AvatarUploadDialog } from "@/components/shared/avatar-upload-dialog";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { FieldLabel } from "@/components/ui/field";
-import { fileToOptimizedDataUrl } from "@/lib/asset-utils";
+import {
+  fileToOptimizedDataUrl,
+  uploadPublicImageAsset,
+} from "@/lib/asset-utils";
 import { cn } from "@/lib/utils";
 
 export interface ImageAssetUploadBoxProps {
@@ -14,6 +17,8 @@ export interface ImageAssetUploadBoxProps {
   emptySubtitle?: string;
   value?: string | null;
   onChange: (nextDataUrl: string | null) => void;
+  /** Jika diisi, gambar terkompresi diunggah ke bucket publik Supabase Storage (hemat Egress & mendukung CDN cache) */
+  storageFolder?: string;
   maxWidth?: number;
   maxHeight?: number;
   format?: "png" | "webp" | "jpeg";
@@ -31,6 +36,7 @@ export function ImageAssetUploadBox({
   emptySubtitle = "Lokal atau Google Drive (PNG/JPG/WebP)",
   value,
   onChange,
+  storageFolder,
   maxWidth = 640,
   maxHeight = 320,
   format,
@@ -46,13 +52,24 @@ export function ImageAssetUploadBox({
   async function handleSelectLocalFile(file: File) {
     setProcessing(true);
     try {
-      const optimized = await fileToOptimizedDataUrl(file, {
-        maxWidth,
-        maxHeight,
-        format,
-        quality,
-      });
-      onChange(optimized);
+      if (storageFolder) {
+        const { url } = await uploadPublicImageAsset(file, {
+          folder: storageFolder,
+          maxWidth,
+          maxHeight,
+          format: format ?? "webp",
+          quality: quality ?? 0.8,
+        });
+        onChange(url);
+      } else {
+        const optimized = await fileToOptimizedDataUrl(file, {
+          maxWidth,
+          maxHeight,
+          format,
+          quality,
+        });
+        onChange(optimized);
+      }
       toast.success(`${label} berhasil diperbarui.`);
     } catch (err) {
       toast.error(

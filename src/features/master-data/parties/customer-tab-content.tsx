@@ -663,6 +663,8 @@ export function CustomerTabContent({
                   onChange={(next) =>
                     setCstForm({ ...cstForm, logo_storage_path: next })
                   }
+                  storageFolder="client-logos"
+                  format="png"
                 />
                 <ImageAssetUploadBox
                   label={t("parties:customers.modal_signature", "TTD Klien")}

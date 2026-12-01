@@ -121,7 +121,17 @@ export function useJournalsPageState(props: JournalsPageProps = {}) {
     void reload();
   }, [reload]);
 
-  useRealtimeSync(reload);
+  useRealtimeSync(reload, [
+    "journals",
+    "journal_lines",
+    "periods",
+    "accounts",
+    "payment_requests",
+    "sales_invoices",
+    "receipts",
+    "fixed_assets",
+    "company_profile",
+  ]);
 
   const postableAccounts = React.useMemo(
     () => accounts.filter((a) => a.is_active && a.is_postable),
