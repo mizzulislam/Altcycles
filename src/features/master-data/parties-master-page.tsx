@@ -79,7 +79,7 @@ export function PartiesMasterPage() {
     if (!deleteTarget) return;
     try {
       if (deleteTarget.type === "vendor") {
-        await deleteVendor(deleteTarget.id);
+        await deleteVendor(deleteTarget.id, deleteTarget.code);
         toast.success(
           t("parties:vendors.toast_deleted", {
             name: deleteTarget.name,

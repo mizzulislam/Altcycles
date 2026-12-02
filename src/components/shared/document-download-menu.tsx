@@ -82,12 +82,12 @@ export function DocumentDownloadMenu({
       updatePosition();
     }
 
-    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("pointerdown", handleOutside);
     document.addEventListener("keydown", handleEscape);
     window.addEventListener("scroll", handleReposition, true);
     window.addEventListener("resize", handleReposition);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside);
       document.removeEventListener("keydown", handleEscape);
       window.removeEventListener("scroll", handleReposition, true);
       window.removeEventListener("resize", handleReposition);

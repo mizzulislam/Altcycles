@@ -11,6 +11,19 @@ import { useLanguage } from "@/lib/i18n";
 import type { LoginMediaItemRow } from "@/types/database.types";
 import { evaluatePassword, type AuthMode } from "../components/login-types";
 
+/**
+ * Terjemahkan error jaringan mentah dari browser ("Failed to fetch",
+ * "NetworkError", "Load failed") menjadi pesan yang mudah dipahami.
+ */
+function friendlyAuthError(err: unknown, fallback: string): string {
+  const message = err instanceof Error ? err.message : "";
+  if (!message) return fallback;
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    return "Tidak dapat terhubung ke server autentikasi. Periksa koneksi internet Anda lalu coba lagi beberapa saat.";
+  }
+  return message;
+}
+
 export function useLoginPageState() {
   const { signIn, signInWithGoogle, signUp, profile, isDemoMode } = useAuth();
   const { resolvedTheme } = useTheme();
@@ -238,7 +251,7 @@ export function useLoginPageState() {
       }
       setOauthChecking(false);
       setError(
-        err instanceof Error ? err.message : "Gagal masuk menggunakan Google.",
+        friendlyAuthError(err, "Gagal masuk menggunakan Google."),
       );
     } finally {
       setGoogleSubmitting(false);
@@ -257,7 +270,7 @@ export function useLoginPageState() {
       navigate(portalHomeForRole(loggedIn.role), { replace: true });
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Gagal masuk ke dalam sistem.",
+        friendlyAuthError(err, "Gagal masuk ke dalam sistem."),
       );
     } finally {
       setSubmitting(false);
@@ -308,7 +321,7 @@ export function useLoginPageState() {
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Gagal mendaftarkan akun baru.",
+        friendlyAuthError(err, "Gagal mendaftarkan akun baru."),
       );
     } finally {
       setSubmitting(false);

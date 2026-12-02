@@ -69,9 +69,6 @@ export async function saveVendor(
   const now = new Date().toISOString();
   const vendorId = input.id || crypto.randomUUID();
 
-  // Selalu persist ke local storage vendor agar langsung muncul di seluruh portal (Admin, Bendahara, Super Admin)
-  const localVendors = readLocalJson<VendorRow[]>(VENDOR_EXT_STORAGE_KEY, []);
-  const existingIndex = localVendors.findIndex((v) => v.id === vendorId || v.code.toLowerCase() === input.code.toLowerCase());
   const vendorPayload: VendorRow = {
     id: vendorId,
     code: input.code.trim(),
@@ -90,12 +87,18 @@ export async function saveVendor(
     updated_at: now,
   };
 
-  if (existingIndex >= 0) {
-    localVendors[existingIndex] = { ...localVendors[existingIndex], ...vendorPayload };
-  } else {
-    localVendors.push(vendorPayload);
-  }
-  writeLocalJson(VENDOR_EXT_STORAGE_KEY, localVendors);
+  const syncLocalVendor = () => {
+    const localVendors = readLocalJson<VendorRow[]>(VENDOR_EXT_STORAGE_KEY, []);
+    const existingIndex = localVendors.findIndex(
+      (v) => v.id === vendorId || v.code.toLowerCase() === vendorPayload.code.toLowerCase(),
+    );
+    if (existingIndex >= 0) {
+      localVendors[existingIndex] = { ...localVendors[existingIndex], ...vendorPayload };
+    } else {
+      localVendors.push(vendorPayload);
+    }
+    writeLocalJson(VENDOR_EXT_STORAGE_KEY, localVendors);
+  };
 
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
@@ -120,43 +123,90 @@ export async function saveVendor(
       demoStore.vendors.push(created);
       appendDemoAudit(actor, "INSERT", "vendors", created.id, null, created);
     }
+    syncLocalVendor();
     invalidateAndNotifyDataChange("vendors");
     return;
   }
 
-  // Coba persist ke Supabase database jika supabase aktif
-  try {
-    if (input.id) {
-      const { id, ...patch } = input;
-      const { error } = await supabase.from("vendors").update(patch).eq("id", id);
-      if (error) console.warn("Supabase vendor update warning:", error.message);
-    } else {
-      const { error } = await supabase.from("vendors").insert({
-        ...vendorPayload,
-      });
-      if (error) console.warn("Supabase vendor insert warning:", error.message);
+  // Persist ke Supabase database terlebih dahulu; lempar error jika gagal agar UI tidak menampilkan toast sukses palsu
+  if (input.id) {
+    const { id, ...patch } = input;
+    const { data: updatedRows, error } = await supabase
+      .from("vendors")
+      .update({ ...patch, updated_at: now })
+      .eq("id", id)
+      .select("id");
+    if (error) {
+      if (error.code === "23505") {
+        throw new Error(`Kode vendor "${vendorPayload.code}" sudah digunakan.`);
+      }
+      throw new Error(error.message);
     }
-  } catch (err) {
-    console.warn("Gagal menyimpan vendor ke Supabase (fallback ke local cache):", err);
+    if ((updatedRows?.length ?? 0) === 0) {
+      throw new Error("Vendor tidak ditemukan atau Anda tidak memiliki izin mengubah data ini.");
+    }
+  } else {
+    const { error } = await supabase.from("vendors").insert({
+      ...vendorPayload,
+    });
+    if (error) {
+      if (error.code === "23505") {
+        throw new Error(`Kode vendor "${vendorPayload.code}" sudah digunakan.`);
+      }
+      throw new Error(error.message);
+    }
   }
+
+  syncLocalVendor();
   invalidateAndNotifyDataChange("vendors");
 }
 
-export async function deleteVendor(id: string): Promise<void> {
+/**
+ * Hapus salinan vendor di local cache (berdasarkan id maupun kode) agar
+ * vendor yang sudah dihapus tidak "muncul kembali" saat daftar di-merge.
+ * Mengembalikan true bila ada entri lokal yang terhapus.
+ */
+function purgeLocalVendor(id: string, code?: string | null): boolean {
+  const localVendors = readLocalJson<VendorRow[]>(VENDOR_EXT_STORAGE_KEY, []);
+  const codeKey = code?.trim().toLowerCase();
+  const matched = localVendors.find((v) => v.id === id);
+  const matchedCode = codeKey ?? matched?.code?.trim().toLowerCase();
+  const remaining = localVendors.filter(
+    (v) =>
+      v.id !== id &&
+      !(matchedCode && v.code?.trim().toLowerCase() === matchedCode),
+  );
+  if (remaining.length !== localVendors.length) {
+    writeLocalJson(VENDOR_EXT_STORAGE_KEY, remaining);
+    return true;
+  }
+  return false;
+}
+
+export async function deleteVendor(id: string, code?: string | null): Promise<void> {
   if (isDemoMode || !supabase) {
     const actor = getDemoActor();
     if (actor.role !== "admin") {
       throw new Error("Hanya Admin yang dapat menghapus Vendor.");
     }
     const idx = demoStore.vendors.findIndex((v) => v.id === id);
-    if (idx === -1) throw new Error("Vendor tidak ditemukan.");
+    const removedLocal = purgeLocalVendor(id, code ?? demoStore.vendors[idx]?.code);
+    if (idx === -1) {
+      if (!removedLocal) throw new Error("Vendor tidak ditemukan.");
+      invalidateAndNotifyDataChange("vendors");
+      return;
+    }
     const before = structuredClone(demoStore.vendors[idx]);
     demoStore.vendors.splice(idx, 1);
     appendDemoAudit(actor, "DELETE", "vendors", id, before, null);
     invalidateAndNotifyDataChange("vendors");
     return;
   }
-  const { error } = await supabase.from("vendors").delete().eq("id", id);
+  const { data: deletedRows, error } = await supabase
+    .from("vendors")
+    .delete()
+    .eq("id", id)
+    .select("id, code");
   if (error) {
     if (error.code === "23503") {
       throw new Error(
@@ -164,6 +214,12 @@ export async function deleteVendor(id: string): Promise<void> {
       );
     }
     throw new Error(error.message);
+  }
+  const removedLocal = purgeLocalVendor(id, code ?? deletedRows?.[0]?.code);
+  if ((deletedRows?.length ?? 0) === 0 && !removedLocal) {
+    throw new Error(
+      "Vendor tidak terhapus: data tidak ditemukan atau Anda tidak memiliki izin menghapus vendor ini.",
+    );
   }
   invalidateAndNotifyDataChange("vendors");
 }
@@ -366,7 +422,11 @@ export async function deleteCustomer(id: string): Promise<void> {
     invalidateAndNotifyDataChange("customers");
     return;
   }
-  const { error } = await supabase.from("customers").delete().eq("id", id);
+  const { data: deletedCustomers, error } = await supabase
+    .from("customers")
+    .delete()
+    .eq("id", id)
+    .select("id");
   if (error) {
     if (error.code === "23503") {
       throw new Error(
@@ -374,6 +434,11 @@ export async function deleteCustomer(id: string): Promise<void> {
       );
     }
     throw new Error(error.message);
+  }
+  if ((deletedCustomers?.length ?? 0) === 0) {
+    throw new Error(
+      "Pelanggan tidak terhapus: data tidak ditemukan atau Anda tidak memiliki izin menghapus pelanggan ini.",
+    );
   }
   invalidateAndNotifyDataChange("customers");
 }

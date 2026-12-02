@@ -512,7 +512,7 @@ export function LoginCredentialForm({
                     setMode("signup");
                     setError(null);
                   }}
-                  className="p-0 h-auto font-semibold text-primary dark:text-[#60A5FA] hover:underline cursor-pointer"
+                  className="p-0 h-auto text-xs sm:text-xs font-semibold align-baseline text-primary dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
                   {t("auth.signup_action", "Daftar")}
                 </Button>
@@ -527,7 +527,7 @@ export function LoginCredentialForm({
                     setMode("signin");
                     setError(null);
                   }}
-                  className="p-0 h-auto font-semibold text-primary dark:text-[#60A5FA] hover:underline cursor-pointer"
+                  className="p-0 h-auto text-xs sm:text-xs font-semibold align-baseline text-primary dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
                   {t("auth.signin_action", "Masuk")}
                 </Button>
