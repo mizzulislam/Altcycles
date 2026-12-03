@@ -390,7 +390,7 @@ export function AvatarUploadDialog({
                     {selectedFile.name}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    {(selectedFile.size / 1024).toFixed(1)} KB • Siap diterapkan
+                    {(selectedFile.size / 1024).toFixed(1)} KB - Siap diterapkan
                   </p>
                 </div>
                 <Button
@@ -453,7 +453,11 @@ export function AvatarUploadDialog({
                     ) : (
                       <GoogleDriveIcon className="size-4" />
                     )}
-                    <span>Pilih Foto dari Drive Saya</span>
+                    <span>
+                      {dialogTitle.toLowerCase().includes("profil")
+                        ? "Pilih Foto dari Drive Saya"
+                        : "Pilih Gambar dari Drive Saya"}
+                    </span>
                   </Button>
                 </div>
               </div>
@@ -468,7 +472,11 @@ export function AvatarUploadDialog({
                       Integrasi Google Drive
                     </span>
                     <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Masuk satu kali dengan akun Google untuk langsung membuka folder Drive Anda (Drive Saya, Dibagikan, Berbintang) dan memilih foto profil secara aman.
+                      Masuk satu kali dengan akun Google untuk langsung membuka folder Drive Anda (Drive Saya, Dibagikan, Berbintang) dan memilih{" "}
+                      {dialogTitle.toLowerCase().includes("profil")
+                        ? "foto profil"
+                        : "berkas gambar"}{" "}
+                      secara aman.
                     </p>
                   </div>
                 </div>
@@ -555,7 +563,7 @@ export function AvatarUploadDialog({
                             {verifiedFile.name}
                           </p>
                           <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
-                            ID: {verifiedFile.id} • Terverifikasi
+                            ID: {verifiedFile.id} - Terverifikasi
                           </p>
                         </div>
                       </div>

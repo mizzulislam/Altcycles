@@ -157,7 +157,7 @@ export function KpiCard({
     <Card
       data-slot="kpi-card"
       className={cn(
-        "rounded-2xl border-border/80 bg-card p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3 sm:gap-3.5 h-full transition-all duration-200 group cursor-pointer",
+        "rounded-2xl border-border/80 bg-card p-4 xl:p-5 shadow-2xs flex flex-col justify-between gap-2.5 sm:gap-3 h-full transition-all duration-200 group cursor-pointer",
         compactMobile
           ? "max-sm:px-3.5 max-sm:py-2.5 max-sm:gap-1.5"
           : "max-sm:p-3 max-sm:gap-2.5",
@@ -165,7 +165,7 @@ export function KpiCard({
         className,
       )}
     >
-      <div className="flex items-center justify-between max-sm:gap-2 gap-3">
+      <div className="flex items-center justify-between max-sm:gap-2 gap-2.5 xl:gap-3">
         <div className="min-w-0 flex-1">
           <TruncatedTooltipText
             as="p"
@@ -175,7 +175,7 @@ export function KpiCard({
           </TruncatedTooltipText>
           <div
             className={cn(
-              "text-xl sm:text-2xl font-bold tracking-tight text-foreground tabular-nums truncate leading-tight",
+              "text-lg sm:text-xl 2xl:text-2xl font-bold tracking-tight text-foreground tabular-nums truncate leading-tight",
               compactMobile
                 ? "max-sm:text-[17px] max-sm:leading-tight max-sm:mt-0 max-sm:py-0"
                 : "max-sm:text-base max-sm:mt-0.5 mt-1 py-0.5",
@@ -191,7 +191,7 @@ export function KpiCard({
         </div>
         <div
           className={cn(
-            "flex size-12 sm:size-[52px] shrink-0 items-center justify-center rounded-xl border transition-transform duration-150",
+            "flex size-10 xl:size-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-150",
             compactMobile
               ? "max-sm:size-8 max-sm:rounded-lg"
               : "max-sm:size-9",

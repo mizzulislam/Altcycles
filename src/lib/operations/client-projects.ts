@@ -131,23 +131,28 @@ export async function getProjectWorkspace(
 
     const [
       qRes,
-      qiRes,
       cpoRes,
       docRes,
       msRes,
       bakpRes,
       uatRes,
-      uiRes,
       bastRes,
       progRes,
       invRes,
-      kwRes,
     ] = await Promise.all([
       projectId
         ? supabase.from("quotations").select("*").eq("project_id", projectId)
         : supabase.from("quotations").select("*"),
-      supabase.from("quotation_items").select("*").order("line_no"),
-      supabase.from("client_purchase_orders").select("*").order("created_at", { ascending: false }),
+      projectId
+        ? supabase
+            .from("client_purchase_orders")
+            .select("*")
+            .or(`project_id.eq.${projectId},project_id.is.null`)
+            .order("created_at", { ascending: false })
+        : supabase
+            .from("client_purchase_orders")
+            .select("*")
+            .order("created_at", { ascending: false }),
       projectId
         ? supabase.from("project_documents").select("*").eq("project_id", projectId)
         : supabase.from("project_documents").select("*"),
@@ -160,7 +165,6 @@ export async function getProjectWorkspace(
       projectId
         ? supabase.from("uat_checklists").select("*").eq("project_id", projectId)
         : supabase.from("uat_checklists").select("*"),
-      supabase.from("uat_items").select("*").order("line_no"),
       projectId
         ? supabase.from("handover_reports").select("*").eq("project_id", projectId)
         : supabase.from("handover_reports").select("*"),
@@ -170,7 +174,28 @@ export async function getProjectWorkspace(
       projectId
         ? supabase.from("sales_invoices").select("*").eq("project_id", projectId).order("invoice_date", { ascending: false })
         : supabase.from("sales_invoices").select("*").order("invoice_date", { ascending: false }),
-      supabase.from("receipts").select("*").order("receipt_date", { ascending: false }),
+    ]);
+
+    const quotationIds = (qRes.data ?? []).map((q) => q.id);
+    const uatIds = (uatRes.data ?? []).map((u) => u.id);
+    const invoiceIds = (invRes.data ?? []).map((inv) => inv.id);
+
+    const [qiRes, uiRes, kwRes] = await Promise.all([
+      projectId
+        ? quotationIds.length > 0
+          ? supabase.from("quotation_items").select("*").in("quotation_id", quotationIds).order("line_no")
+          : Promise.resolve({ data: [] as QuotationItemRow[] })
+        : supabase.from("quotation_items").select("*").order("line_no"),
+      projectId
+        ? uatIds.length > 0
+          ? supabase.from("uat_items").select("*").in("uat_id", uatIds).order("line_no")
+          : Promise.resolve({ data: [] as UatItemRow[] })
+        : supabase.from("uat_items").select("*").order("line_no"),
+      projectId
+        ? invoiceIds.length > 0
+          ? supabase.from("receipts").select("*").in("invoice_id", invoiceIds).order("receipt_date", { ascending: false })
+          : Promise.resolve({ data: [] as ReceiptRow[] })
+        : supabase.from("receipts").select("*").order("receipt_date", { ascending: false }),
     ]);
 
     return {

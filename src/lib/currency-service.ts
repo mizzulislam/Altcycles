@@ -1,3 +1,5 @@
+import { isDemoMode, supabase } from "@/lib/supabase";
+
 export interface CurrencyInfo {
   code: string;
   name: string;
@@ -132,5 +134,82 @@ export function saveExchangeRatesToIdr(rates: Record<string, number>): void {
     }
   } catch {
     // Abaikan error
+  }
+}
+
+/**
+ * Muat pengaturan mata uang fungsional dan kurs valas dari Supabase (company_profile)
+ * lalu sinkronkan ke localStorage sebagai cache agar pembacaan sinkron tetap akurat.
+ */
+export async function syncCurrencySettingsFromDb(): Promise<{
+  functionalCurrency: string;
+  exchangeRates: Record<string, number>;
+}> {
+  const localCurrency = getFunctionalCurrency();
+  const localRates = getExchangeRatesToIdr();
+
+  if (isDemoMode || !supabase) {
+    return { functionalCurrency: localCurrency, exchangeRates: localRates };
+  }
+
+  const { data, error } = await supabase
+    .from("company_profile")
+    .select("functional_currency, exchange_rates_to_idr")
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data) {
+    return { functionalCurrency: localCurrency, exchangeRates: localRates };
+  }
+
+  const dbCurrency = data.functional_currency?.trim().toUpperCase() || localCurrency;
+  const dbRates =
+    data.exchange_rates_to_idr && typeof data.exchange_rates_to_idr === "object"
+      ? { ...localRates, ...data.exchange_rates_to_idr, IDR: 1 }
+      : localRates;
+
+  setFunctionalCurrency(dbCurrency);
+  saveExchangeRatesToIdr(dbRates);
+
+  return { functionalCurrency: dbCurrency, exchangeRates: dbRates };
+}
+
+/**
+ * Simpan perubahan mata uang fungsional atau kurs valas ke Supabase (company_profile)
+ * sekaligus memperbarui cache lokal.
+ */
+export async function persistCurrencySettingsToDb(patch: {
+  functionalCurrency?: string;
+  exchangeRates?: Record<string, number>;
+}): Promise<void> {
+  if (patch.functionalCurrency) {
+    setFunctionalCurrency(patch.functionalCurrency);
+  }
+  if (patch.exchangeRates) {
+    saveExchangeRatesToIdr(patch.exchangeRates);
+  }
+
+  if (isDemoMode || !supabase) return;
+
+  const updatePayload: {
+    functional_currency?: string;
+    exchange_rates_to_idr?: Record<string, number>;
+  } = {};
+  if (patch.functionalCurrency) {
+    updatePayload.functional_currency = patch.functionalCurrency.toUpperCase();
+  }
+  if (patch.exchangeRates) {
+    updatePayload.exchange_rates_to_idr = { ...patch.exchangeRates, IDR: 1 };
+  }
+
+  if (Object.keys(updatePayload).length === 0) return;
+
+  const { error } = await supabase
+    .from("company_profile")
+    .update(updatePayload)
+    .eq("id", 1);
+
+  if (error && !/column|schema cache/i.test(error.message)) {
+    throw new Error(error.message);
   }
 }

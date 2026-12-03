@@ -172,7 +172,7 @@ export function MilestoneScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Susun Jadwal Termin Proyek (Wajib 100%)</DialogTitle>
         </DialogHeader>

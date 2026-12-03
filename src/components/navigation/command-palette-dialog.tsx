@@ -455,7 +455,10 @@ export function CommandPaletteDialog({
             {searchQuery.trim() && (
               <div>
                 {searchResults.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
+                  <div
+                    role="status"
+                    className="py-8 text-center text-xs text-muted-foreground"
+                  >
                     {t("common:search.no_results", "Tidak ada halaman atau aksi yang cocok")}
                   </div>
                 ) : (
@@ -497,7 +500,7 @@ export function CommandPaletteDialog({
                               </p>
                               <p className="text-[10px] text-muted-foreground leading-tight truncate mt-0.5">
                                 {t(item.moduleLabelKey, item.fallbackModuleLabel)}
-                                {item.tabKey ? ` • Tab: ${item.tabKey}` : ""}
+                                {item.tabKey ? ` - Tab: ${item.tabKey}` : ""}
                               </p>
                             </div>
                           </div>

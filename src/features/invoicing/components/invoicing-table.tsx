@@ -183,17 +183,18 @@ export function InvoicingTable({
             )}
 
             {onCreateInvoice && (
-              <ActionTooltip content={t("invoicing.issue_invoice", "Terbitkan Invoice")}>
-                <button
-                  type="button"
-                  onClick={onCreateInvoice}
-                  className={TOOLBAR_BUTTON_CLASS}
-                  aria-label={t("invoicing.issue_invoice", "Terbitkan Invoice")}
-                >
-                  <PlusIcon className="size-4 text-primary-foreground shrink-0" />
-                  <span className="sr-only">{t("invoicing.issue_invoice", "Terbitkan Invoice")}</span>
-                </button>
-              </ActionTooltip>
+              <Button
+                type="button"
+                variant="toolbar"
+                size="icon"
+                onClick={onCreateInvoice}
+                className={TOOLBAR_BUTTON_CLASS}
+                tooltip={t("invoicing.issue_invoice", "Terbitkan Invoice")}
+                aria-label={t("invoicing.issue_invoice", "Terbitkan Invoice")}
+              >
+                <PlusIcon className="size-4 text-primary-foreground shrink-0" />
+                <span className="sr-only">{t("invoicing.issue_invoice", "Terbitkan Invoice")}</span>
+              </Button>
             )}
           </div>
         }

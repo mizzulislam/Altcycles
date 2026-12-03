@@ -148,7 +148,7 @@ export function SuperAdminDashboardCharts({
               {
                 label: (
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="size-2 rounded-full bg-[#0B43C8] shrink-0" />
+                    <span className="size-2 rounded-full bg-primary shrink-0" />
                     <span>{t("settings:super_admin.op_update_label", "Operasi Ubah")}</span>
                   </div>
                 ),
@@ -244,7 +244,11 @@ export function SuperAdminDashboardCharts({
             }
             value={
               compDataset === "roles"
-                ? `${activeUsers} / ${profilesCount} ${t("settings:super_admin.users_unit", "Orang")}`
+                ? `${activeUsers}/${profilesCount} ${
+                    activeUsers === 1
+                      ? t("settings:super_admin.user_unit_singular", "Orang")
+                      : t("settings:super_admin.users_unit", "Orang")
+                  }`
                 : `${accountsCount} ${t("settings:super_admin.accounts_unit", "Akun")}`
             }
           />

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "@/lib/theme-context";
+import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ThemeToggleProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -22,6 +23,7 @@ export function ThemeToggle({
   ...props
 }: ThemeToggleProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const isDark = resolvedTheme === "dark";
 
   const sizeClasses = {
@@ -52,7 +54,11 @@ export function ThemeToggle({
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={isDark ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"}
+      aria-label={
+        isDark
+          ? t("header.switch_to_light", "Ganti ke Mode Terang")
+          : t("header.switch_to_dark", "Ganti ke Mode Gelap")
+      }
       style={floatingStyle}
       className={cn(
         "inline-flex items-center justify-center rounded-2xl transition-all duration-300 select-none cursor-pointer border backdrop-blur-md active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",

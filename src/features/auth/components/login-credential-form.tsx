@@ -291,7 +291,7 @@ export function LoginCredentialForm({
               )}
 
               {/* Indikator & Ketentuan Kata Sandi (Khusus Signup) */}
-              {(mode === "signup" || password.length > 0) && (
+              {mode === "signup" && (
                 <div className="space-y-2 pt-1 transition-all">
                   {/* Progress Bar Kekuatan Sandi */}
                   <div className="space-y-1">

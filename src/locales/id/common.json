@@ -151,7 +151,9 @@
     "role_switch": "Ganti peran aktif sistem",
     "switching_mode": "Mengganti Mode Operasi...",
     "open_nav": "Buka menu navigasi",
-    "testing_mode_tooltip": "Dalam Mode Testing"
+    "testing_mode_tooltip": "Dalam Mode Testing",
+    "switch_to_light": "Ganti ke Mode Terang",
+    "switch_to_dark": "Ganti ke Mode Gelap"
   },
   "sidebar": {
     "open": "Buka sidebar",

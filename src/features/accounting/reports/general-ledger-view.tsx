@@ -2,11 +2,19 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { FilterIcon } from "lucide-react";
 import { ExportDownloadMenu } from "@/components/shared/export-download-menu";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CardHeaderWithInfo } from "@/components/shared/card-header-with-info";
 import { TOOLBAR_BUTTON_CLASS } from "@/components/shared/toolbar-button";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useLanguage } from "@/lib/i18n";
 import {
   getLocalizedAccountName,
@@ -182,22 +190,21 @@ export function GeneralLedgerView({
           controls={
             <div className="flex items-center gap-2">
               {/* Multi-select filter icon button */}
-              <ActionTooltip
-                content={t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
+              <Button
+                ref={triggerRef}
+                type="button"
+                variant="toolbar"
+                size="icon"
+                onClick={handleToggle}
+                className={TOOLBAR_BUTTON_CLASS}
+                tooltip={t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
+                aria-label={t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
               >
-                <button
-                  ref={triggerRef}
-                  type="button"
-                  onClick={handleToggle}
-                  className={TOOLBAR_BUTTON_CLASS}
-                  aria-label={t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
-                >
-                  <FilterIcon className="size-4" />
-                  <span className="sr-only">
-                    {t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
-                  </span>
-                </button>
-              </ActionTooltip>
+                <FilterIcon className="size-4" />
+                <span className="sr-only">
+                  {t("accounting:reports.filter_accounts", "Filter Akun Buku Besar")}
+                </span>
+              </Button>
 
               {isOpen &&
                 coords &&
@@ -320,69 +327,67 @@ export function GeneralLedgerView({
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-muted/40 border-b border-border/70 text-foreground/80 text-xs font-semibold">
-                      <tr>
-                        <th className="px-6 py-4 font-semibold whitespace-nowrap text-center w-32">
-                          {t("accounting:journals.col_date", "Tanggal")}
-                        </th>
-                        <th className="px-6 py-4 font-semibold whitespace-nowrap text-center">
-                          {t("accounting:journals.col_description", "Keterangan")}
-                        </th>
-                        <th className="px-6 py-4 font-semibold text-center w-44 sm:w-48">
-                          Debit (Rp)
-                        </th>
-                        <th className="px-6 py-4 font-semibold text-center w-44 sm:w-48">
-                          {language === "en" ? "Credit (Rp)" : "Kredit (Rp)"}
-                        </th>
-                        <th className="px-6 py-4 font-semibold text-center w-48 sm:w-52">
-                          {t("accounting:reports.running_balance", "Saldo Berjalan")} (Rp)
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60 text-foreground">
-                      {item.rows.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={5}
-                            className="px-6 py-8 text-center text-muted-foreground"
-                          >
-                            {language === "en"
-                              ? "No transactions for this account in the selected period."
-                              : "Belum ada mutasi untuk akun ini pada periode terpilih."}
-                          </td>
-                        </tr>
-                      ) : (
-                        item.rows.map((entry, idx) => (
-                          <tr
-                            key={idx}
-                            className="hover:bg-muted/30 transition-colors"
-                          >
-                            <td className="px-6 py-3.5 text-center text-xs text-muted-foreground whitespace-nowrap">
-                              {formatDateSplitz(entry.journalDate)}
-                            </td>
-                            <td className="px-6 py-3.5 text-xs text-foreground">
-                              {getLocalizedTransactionDescription(
-                                entry.description,
-                                language,
-                              )}
-                            </td>
-                            <td className="px-6 py-3.5 text-right text-xs">
-                              {formatLedgerCellAmount(entry.debit)}
-                            </td>
-                            <td className="px-6 py-3.5 text-right text-xs">
-                              {formatLedgerCellAmount(entry.credit)}
-                            </td>
-                            <td className="px-6 py-3.5 text-right text-xs font-semibold text-foreground">
-                              {formatLedgerCellAmount(entry.runningBalance)}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-border/70">
+                      <TableHead className="px-6 py-4 font-semibold whitespace-nowrap text-center w-32">
+                        {t("accounting:journals.col_date", "Tanggal")}
+                      </TableHead>
+                      <TableHead className="px-6 py-4 font-semibold whitespace-nowrap text-center">
+                        {t("accounting:journals.col_description", "Keterangan")}
+                      </TableHead>
+                      <TableHead className="px-6 py-4 font-semibold text-center w-44 sm:w-48">
+                        Debit (Rp)
+                      </TableHead>
+                      <TableHead className="px-6 py-4 font-semibold text-center w-44 sm:w-48">
+                        {language === "en" ? "Credit (Rp)" : "Kredit (Rp)"}
+                      </TableHead>
+                      <TableHead className="px-6 py-4 font-semibold text-center w-48 sm:w-52">
+                        {t("accounting:reports.running_balance", "Saldo Berjalan")} (Rp)
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-border/60 text-foreground">
+                    {item.rows.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          className="px-6 py-8 text-center text-muted-foreground"
+                        >
+                          {language === "en"
+                            ? "No transactions for this account in the selected period."
+                            : "Belum ada mutasi untuk akun ini pada periode terpilih."}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      item.rows.map((entry, idx) => (
+                        <TableRow
+                          key={idx}
+                          className="hover:bg-muted/30 transition-colors"
+                        >
+                          <TableCell className="px-6 py-3.5 text-center text-xs text-muted-foreground whitespace-nowrap">
+                            {formatDateSplitz(entry.journalDate)}
+                          </TableCell>
+                          <TableCell className="px-6 py-3.5 text-xs text-foreground">
+                            {getLocalizedTransactionDescription(
+                              entry.description,
+                              language,
+                            )}
+                          </TableCell>
+                          <TableCell className="px-6 py-3.5 text-right text-xs tabular-nums">
+                            {formatLedgerCellAmount(entry.debit)}
+                          </TableCell>
+                          <TableCell className="px-6 py-3.5 text-right text-xs tabular-nums">
+                            {formatLedgerCellAmount(entry.credit)}
+                          </TableCell>
+                          <TableCell className="px-6 py-3.5 text-right text-xs font-semibold text-foreground tabular-nums">
+                            {formatLedgerCellAmount(entry.runningBalance)}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </div>
             ))}
 

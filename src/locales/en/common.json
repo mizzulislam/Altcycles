@@ -152,7 +152,9 @@
     "role_switch": "Switch active system role",
     "switching_mode": "Switching Operating Mode...",
     "open_nav": "Open navigation menu",
-    "testing_mode_tooltip": "In Testing Mode"
+    "testing_mode_tooltip": "In Testing Mode",
+    "switch_to_light": "Switch to Light Mode",
+    "switch_to_dark": "Switch to Dark Mode"
   },
   "sidebar": {
     "open": "Open sidebar",

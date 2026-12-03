@@ -64,6 +64,7 @@
     "modal_edit_title": "Edit Client",
     "modal_code": "Client Code",
     "modal_name": "Client / Company Name",
+    "modal_company_name": "Company / Legal Entity Name",
     "modal_pic": "Contact Person / Officer",
     "modal_pic_title": "Officer Title",
     "modal_email": "Email",

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { EyeIcon, PencilIcon, Trash2Icon } from "lucide-react";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState, Spinner } from "@/components/ui/empty";
 import {
@@ -344,20 +344,22 @@ export function JournalsTable({
                 {/* Kolom 6: Aksi (Hanya muncul saat Edit Mode aktif) */}
                 {isEditMode && (
                   <TableCell className="align-top py-4 text-center whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-1.5 pt-1">
-                      <ActionTooltip content={t("accounting:journals.view_detail_title", "Lihat detail transaksi")}>
-                      <button
+                    <div className="flex items-center justify-center gap-1.5 -my-1.5">
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="table-action"
                         onClick={() => onOpenDetail(j)}
-                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer border border-transparent hover:border-border/60"
+                        className="text-muted-foreground hover:text-foreground hover:bg-muted"
+                        tooltip={t("accounting:journals.view_detail_title", "Lihat detail transaksi")}
                         aria-label={t("accounting:journals.view_detail_title", "Lihat detail transaksi")}
                       >
                         <EyeIcon className="size-4" />
-                      </button>
-                      </ActionTooltip>
-                      <ActionTooltip content={t("accounting:journals.edit_tx_title", "Edit transaksi")}>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="table-action"
                         onClick={() => {
                           if (j.status === "posted") {
                             onOpenCorrection(j);
@@ -365,22 +367,23 @@ export function JournalsTable({
                             onOpenEdit(j);
                           }
                         }}
-                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer border border-transparent hover:border-border/60"
+                        className="text-muted-foreground hover:text-foreground hover:bg-muted"
+                        tooltip={t("accounting:journals.edit_tx_title", "Edit transaksi")}
                         aria-label={t("accounting:journals.edit_tx_title", "Ubah transaksi")}
                       >
                         <PencilIcon className="size-4" />
-                      </button>
-                      </ActionTooltip>
-                      <ActionTooltip content={t("accounting:journals.delete_tx_title", "Hapus transaksi")}>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="table-action"
                         onClick={() => onDeleteSingle(j)}
-                        className="p-1.5 text-rose-600 hover:text-rose-500 dark:text-rose-400 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-rose-500/20"
+                        className="text-rose-600 hover:text-rose-500 dark:text-rose-400 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                        tooltip={t("accounting:journals.delete_tx_title", "Hapus transaksi")}
                         aria-label={t("accounting:journals.delete_tx_title", "Hapus transaksi")}
                       >
                         <Trash2Icon className="size-4" />
-                      </button>
-                      </ActionTooltip>
+                      </Button>
                     </div>
                   </TableCell>
                 )}

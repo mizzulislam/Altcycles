@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { AvatarUploadDialog } from "@/components/shared/avatar-upload-dialog";
 import { TruncatedTooltipText } from "@/components/shared/page-header";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/features/auth/auth-context";
 import {
   getMergedProfileFields,
@@ -26,7 +27,6 @@ import {
 } from "@/lib/formatters";
 import { useLanguage } from "@/lib/i18n";
 import { getPtkpInfo } from "@/lib/tax-calculation";
-import { cn } from "@/lib/utils";
 import type { MaritalStatus } from "@/types/database.types";
 import { ProfileMainForm } from "./components/profile-main-form";
 import { ProfileNotificationsForm } from "./components/profile-notifications-form";
@@ -492,79 +492,35 @@ export function ProfileSettingsPage() {
       </div>
 
       {/* TAB NAVIGASI HORIZONTAL DI ATAS */}
-      <div className="max-sm:flex max-sm:overflow-x-auto max-sm:no-scrollbar grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-2 max-sm:p-1.5 bg-card border border-border/80 rounded-2xl shadow-2xs">
-        <button
-          type="button"
-          onClick={() => handleTabChange("profil")}
-          className={cn(
-            "flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer text-center max-sm:shrink-0 max-sm:py-2 max-sm:px-3",
-            activeTab === "profil"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-          )}
-        >
-          <UserIcon className="size-4 shrink-0" />
-          <span className="truncate">{t("settings:profile.tab_profil")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange("personal")}
-          className={cn(
-            "flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer text-center max-sm:shrink-0 max-sm:py-2 max-sm:px-3",
-            activeTab === "personal"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-          )}
-        >
-          <PhoneIcon className="size-4 shrink-0" />
-          <span className="truncate">{t("settings:profile.tab_personal")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange("financial")}
-          className={cn(
-            "flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer text-center max-sm:shrink-0 max-sm:py-2 max-sm:px-3",
-            activeTab === "financial"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-          )}
-        >
-          <LandmarkIcon className="size-4 shrink-0" />
-          <span className="truncate">{t("settings:profile.tab_financial")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange("account")}
-          className={cn(
-            "flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer text-center max-sm:shrink-0 max-sm:py-2 max-sm:px-3",
-            activeTab === "account"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-          )}
-        >
-          <KeyRoundIcon className="size-4 shrink-0" />
-          <span className="truncate">{t("settings:profile.tab_account")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange("notifications")}
-          className={cn(
-            "flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer text-center max-sm:shrink-0 max-sm:py-2 max-sm:px-3",
-            activeTab === "notifications"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-          )}
-        >
-          <BellIcon className="size-4 shrink-0" />
-          <span className="truncate">
-            {t("settings:profile.tab_notifications")}
-          </span>
-        </button>
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => handleTabChange(value as SettingsTab)}
+      >
+        <TabsList className="max-sm:flex max-sm:overflow-x-auto max-sm:no-scrollbar grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-2 max-sm:p-1.5">
+          <TabsTrigger value="profil" className="w-full justify-center max-sm:w-auto max-sm:shrink-0">
+            <UserIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("settings:profile.tab_profil")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="personal" className="w-full justify-center max-sm:w-auto max-sm:shrink-0">
+            <PhoneIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("settings:profile.tab_personal")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="financial" className="w-full justify-center max-sm:w-auto max-sm:shrink-0">
+            <LandmarkIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("settings:profile.tab_financial")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="account" className="w-full justify-center max-sm:w-auto max-sm:shrink-0">
+            <KeyRoundIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("settings:profile.tab_account")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="notifications" className="w-full justify-center max-sm:w-auto max-sm:shrink-0">
+            <BellIcon className="size-4 shrink-0" />
+            <span className="truncate">
+              {t("settings:profile.tab_notifications")}
+            </span>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* KONTEN TAB FORM */}
       <div className="w-full">

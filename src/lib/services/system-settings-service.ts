@@ -483,10 +483,11 @@ export async function purgeTestData(): Promise<{
     } else {
       // 2. Fallback client-side jika RPC database belum dipasang
       // A. Hapus payment_requests berstatus draft, submitted, rejected
-      const { data: paRows } = await supabase
+      const { data: paRows, error: paFetchErr } = await supabase
         .from("payment_requests")
         .select("id")
         .in("status", ["draft", "submitted", "rejected"]);
+      if (paFetchErr) throw new Error(paFetchErr.message);
 
       if (paRows && paRows.length > 0) {
         const paIds = paRows.map((r) => r.id);
@@ -496,18 +497,20 @@ export async function purgeTestData(): Promise<{
         } catch {
           // Abaikan jika tidak ada cascade
         }
-        await supabase
+        const { error: paDelErr } = await supabase
           .from("payment_requests")
           .delete()
           .in("id", paIds)
           .in("status", ["draft", "submitted", "rejected"]);
+        if (paDelErr) throw new Error(paDelErr.message);
       }
 
       // B. Hapus purchase_orders berstatus draft, cancelled
-      const { data: poRows } = await supabase
+      const { data: poRows, error: poFetchErr } = await supabase
         .from("purchase_orders")
         .select("id")
         .in("status", ["draft", "cancelled"]);
+      if (poFetchErr) throw new Error(poFetchErr.message);
 
       if (poRows && poRows.length > 0) {
         const poIds = poRows.map((p) => p.id);
@@ -517,21 +520,25 @@ export async function purgeTestData(): Promise<{
         } catch {
           // Abaikan jika cascade
         }
-        await supabase
+        const { error: poDelErr } = await supabase
           .from("purchase_orders")
           .delete()
           .in("id", poIds)
           .in("status", ["draft", "cancelled"]);
+        if (poDelErr) throw new Error(poDelErr.message);
       }
 
       // C. Reset doc_sequence_counters
-      await supabase
+      const { error: seqDelErr } = await supabase
         .from("doc_sequence_counters")
         .delete()
         .gte("last_number", 0);
+      if (seqDelErr) throw new Error(seqDelErr.message);
     }
   } catch (err) {
-    console.warn("Exception saat eksekusi purgeTestData:", err);
+    throw err instanceof Error
+      ? err
+      : new Error("Gagal membersihkan data testing dari database.");
   }
 
   // Notifikasi seluruh listener data di aplikasi

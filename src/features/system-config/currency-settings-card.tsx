@@ -18,8 +18,8 @@ import {
   TOP_10_CURRENCIES,
   getExchangeRatesToIdr,
   getFunctionalCurrency,
-  saveExchangeRatesToIdr,
-  setFunctionalCurrency,
+  persistCurrencySettingsToDb,
+  syncCurrencySettingsFromDb,
 } from "@/lib/currency-service";
 
 /**
@@ -32,15 +32,27 @@ export function FunctionalCurrencyCard({ className }: { className?: string }) {
     () => getFunctionalCurrency(),
   );
 
+  React.useEffect(() => {
+    void syncCurrencySettingsFromDb().then((res) => {
+      setFunctionalCurrencyState(res.functionalCurrency);
+    });
+  }, []);
+
   const selectedCurrInfo = React.useMemo(
     () => TOP_10_CURRENCIES.find((c) => c.code === functionalCurrency),
     [functionalCurrency],
   );
 
-  function handleSelectFunctionalCurrency(curr: string) {
-    setFunctionalCurrency(curr);
+  async function handleSelectFunctionalCurrency(curr: string) {
+    const prev = functionalCurrency;
     setFunctionalCurrencyState(curr);
-    toast.success(t("settings:currency.toast_curr_saved", { code: curr, defaultValue: `Mata uang fungsional sistem diubah ke ${curr}.` }));
+    try {
+      await persistCurrencySettingsToDb({ functionalCurrency: curr });
+      toast.success(t("settings:currency.toast_curr_saved", { code: curr, defaultValue: `Mata uang fungsional sistem diubah ke ${curr}.` }));
+    } catch (err) {
+      setFunctionalCurrencyState(prev);
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan mata uang fungsional.");
+    }
   }
 
   return (
@@ -97,6 +109,12 @@ export function ExchangeRatesCard({ className }: { className?: string }) {
   );
   const [savingRates, setSavingRates] = React.useState(false);
 
+  React.useEffect(() => {
+    void syncCurrencySettingsFromDb().then((res) => {
+      setExchangeRatesState(res.exchangeRates);
+    });
+  }, []);
+
   function handleRateChange(currencyCode: string, newRate: number) {
     setExchangeRatesState((prev) => ({
       ...prev,
@@ -107,7 +125,7 @@ export function ExchangeRatesCard({ className }: { className?: string }) {
   async function handleSaveExchangeRates() {
     setSavingRates(true);
     try {
-      saveExchangeRatesToIdr(exchangeRates);
+      await persistCurrencySettingsToDb({ exchangeRates });
       toast.success(t("settings:currency.toast_rates_saved", "Kurs konversi valuta asing ke Rupiah (IDR) berhasil disimpan."));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan kurs.");

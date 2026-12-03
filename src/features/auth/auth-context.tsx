@@ -558,11 +558,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [profile, routeRole, availableRoles, tabRole]);
 
   const switchRole = React.useCallback(async (targetRole: UserRole) => {
+    syncingRoleRef.current = targetRole;
     writeTabRoleToSession(targetRole);
     setTabRole(targetRole);
-    const updated = await switchActiveRole(targetRole);
-    invalidateAndNotifyDataChange("auth:role_switch");
-    setProfile(updated);
+    try {
+      const updated = await switchActiveRole(targetRole);
+      invalidateAndNotifyDataChange("auth:role_switch");
+      setProfile(updated);
+    } finally {
+      if (syncingRoleRef.current === targetRole) {
+        syncingRoleRef.current = null;
+      }
+    }
   }, []);
 
   const refreshProfile = React.useCallback(async () => {

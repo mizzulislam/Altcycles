@@ -206,7 +206,7 @@ export function ShortcutsSheet({ isOpen, onClose, currentRole }: ShortcutsSheetP
                             </div>
                             <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                               {t(item.moduleLabelKey, item.fallbackModuleLabel)}
-                              {item.tabKey ? ` • Tab: ${item.tabKey}` : ""}
+                              {item.tabKey ? ` - Tab: ${item.tabKey}` : ""}
                             </p>
                           </div>
 

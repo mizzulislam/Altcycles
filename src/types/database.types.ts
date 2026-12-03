@@ -212,6 +212,8 @@ export type CompanyProfileRow = {
   bank_account_number: string;
   bank_account_holder: string;
   bank_accounts_json?: BankAccountEntry[] | null;
+  functional_currency?: string | null;
+  exchange_rates_to_idr?: Record<string, number> | null;
   signer_name: string;
   signer_title: string;
   tax_id_number?: string | null;
@@ -973,6 +975,12 @@ export type Database = {
         Row: VendorRow;
         Insert: Pick<VendorRow, "code" | "name"> & Partial<VendorRow>;
         Update: Partial<VendorRow>;
+        Relationships: [];
+      };
+      services_products: {
+        Row: ServiceProductRow;
+        Insert: Pick<ServiceProductRow, "code" | "name"> & Partial<ServiceProductRow>;
+        Update: Partial<ServiceProductRow>;
         Relationships: [];
       };
       customers: {

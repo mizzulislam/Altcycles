@@ -43,10 +43,17 @@ export async function listJournalsWithLines(): Promise<{
     const [jRes, lRes] = await Promise.all([
       supabase
         .from("journals")
-        .select("*")
+        .select(
+          "id, journal_number, journal_date, period_id, journal_type, source_type, source_id, project_id, description, status, reference_journal_id, auto_reverse_next_period, is_reversed, posted_at, posted_by, created_by, created_at, updated_at",
+        )
         .order("journal_date", { ascending: false })
         .order("created_at", { ascending: false }),
-      supabase.from("journal_lines").select("*").order("line_no", { ascending: true }),
+      supabase
+        .from("journal_lines")
+        .select(
+          "id, journal_id, line_no, account_id, project_id, description, debit, credit",
+        )
+        .order("line_no", { ascending: true }),
     ]);
     if (jRes.error) throw new Error(jRes.error.message);
     if (lRes.error) throw new Error(lRes.error.message);

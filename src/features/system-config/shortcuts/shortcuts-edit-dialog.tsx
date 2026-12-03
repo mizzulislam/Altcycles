@@ -77,7 +77,7 @@ export function ShortcutsEditDialog({
             {/* Target Action Info */}
             <div className="p-4 rounded-xl bg-muted/40 border border-border/70 flex flex-col gap-1.5">
               <span className="text-xs text-muted-foreground font-medium">
-                {t(editingItem.moduleLabelKey, editingItem.fallbackModuleLabel)} • {groupLabels[editingItem.group]}
+                {t(editingItem.moduleLabelKey, editingItem.fallbackModuleLabel)} - {groupLabels[editingItem.group]}
               </span>
               <p className="font-bold text-foreground text-base tracking-tight">
                 {t(editingItem.titleKey, editingItem.fallbackTitle)}

@@ -491,7 +491,7 @@ export function CustomerTabContent({
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="c-comp">
-                    {t("parties:customers.modal_name", "Nama Perusahaan")}
+                    {t("parties:customers.modal_company_name", "Nama Perusahaan / Badan Hukum")}
                   </FieldLabel>
                   <Input
                     id="c-comp"
@@ -630,16 +630,22 @@ export function CustomerTabContent({
                 </div>
                 <Textarea
                   id="c-ship-addr"
-                  readOnly={cstForm.shipping_same_as_office}
+                  disabled={cstForm.shipping_same_as_office}
                   placeholder={t(
                     "parties:customers.modal_shipping_address_placeholder",
                     "Alamat tujuan pengiriman dokumen atau perangkat...",
                   )}
                   className={
                     cstForm.shipping_same_as_office
-                      ? "bg-muted/40 text-muted-foreground cursor-not-allowed"
+                      ? "bg-muted/40 border-border/60 text-muted-foreground disabled:opacity-100 caret-transparent select-none cursor-not-allowed focus-visible:ring-0"
                       : undefined
                   }
+                  onMouseDown={(e) => {
+                    if (cstForm.shipping_same_as_office) e.preventDefault();
+                  }}
+                  onFocus={(e) => {
+                    if (cstForm.shipping_same_as_office) e.currentTarget.blur();
+                  }}
                   value={
                     cstForm.shipping_same_as_office
                       ? cstForm.address

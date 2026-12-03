@@ -707,7 +707,7 @@ export function UserPaymentCreateDialog({
                               {proofFile.name}
                             </p>
                             <p className="text-[10px] text-muted-foreground truncate">
-                              {(proofFile.size / 1024).toFixed(1)} KB • {proofFile.type || "Dokumen"}
+                              {(proofFile.size / 1024).toFixed(1)} KB - {proofFile.type || "Dokumen"}
                             </p>
                           </div>
                         </div>

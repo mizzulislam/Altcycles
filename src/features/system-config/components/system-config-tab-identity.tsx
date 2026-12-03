@@ -43,7 +43,7 @@ export function SystemConfigTabIdentity({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="cp-name" required>
-                  {t("settings:company.name")}
+                  {t("settings:company.brand_name", "Nama Unit Usaha / Brand")}
                 </FieldLabel>
                 <Input
                   id="cp-name"
@@ -58,7 +58,7 @@ export function SystemConfigTabIdentity({
               </Field>
               <Field>
                 <FieldLabel htmlFor="cp-legal" required>
-                  {t("settings:company.brand_name")}
+                  {t("settings:company.legal_name", "Nama Badan Hukum")}
                 </FieldLabel>
                 <Input
                   id="cp-legal"

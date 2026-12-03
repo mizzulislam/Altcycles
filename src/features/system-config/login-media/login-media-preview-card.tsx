@@ -65,7 +65,7 @@ export function LoginMediaPreviewCard({
         }
       />
       <CardContent className="p-6">
-        <div className="relative h-64 sm:h-80 w-full rounded-2xl overflow-hidden bg-[#090E19] border border-border/80 flex items-center justify-center">
+        <div className="relative h-64 sm:h-80 w-full rounded-2xl overflow-hidden bg-slate-950 border border-border/80 flex items-center justify-center">
           {previewSlide ? (
             <>
               {previewSlide.category === "banner" ? (

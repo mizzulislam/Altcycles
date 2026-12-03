@@ -357,7 +357,7 @@ export function InvoiceCreateDialog({
                         roundRupiah((roundRupiah(subtotalAmount) * company.ppn_rate) / 100),
                       )}
                     </span>{" "}
-                    • Total:{" "}
+                    - Total:{" "}
                     <span className="font-semibold text-foreground tabular-nums">
                       {formatRupiah(
                         roundRupiah(subtotalAmount) +

@@ -184,6 +184,10 @@ export function DatePicker({
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        // Cegah Escape merambat ke modal dialog induk agar hanya kalender yang tertutup
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         setIsOpen(false);
         setMonthDropdownOpen(false);
         setYearDropdownOpen(false);
@@ -191,10 +195,10 @@ export function DatePicker({
     }
 
     document.addEventListener("pointerdown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [isOpen]);
 

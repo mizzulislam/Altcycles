@@ -146,7 +146,7 @@ export function ProfileOverviewPage() {
               aria-hidden="true"
             />
             {/* Bulatan Avatar Berdiameter Pas Sejajar Ujung Bawah Teks Tentang Saya Baris 1 */}
-            <div className="relative size-36 sm:size-40 rounded-full border border-primary/35 dark:border-sky-400/35 bg-card dark:bg-[#121A2B] text-primary flex items-center justify-center font-bold text-4xl shadow-[0_4px_24px_rgba(11,67,200,0.18)] overflow-hidden">
+            <div className="relative size-36 sm:size-40 rounded-full border border-primary/35 dark:border-sky-400/35 bg-card text-primary flex items-center justify-center font-bold text-4xl shadow-lg shadow-primary/20 overflow-hidden">
               {profile.avatar_url ? (
                 <img
                   src={profile.avatar_url}

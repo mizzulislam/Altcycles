@@ -86,13 +86,16 @@ export function BuyerPortalSubmitTab({
           {t("projects:buyer_portal.form_title")}
         </CardTitle>
         <CardDescription>
-          <Trans i18nKey="projects:buyer_portal.form_desc">
-            Setelah dikirim, sistem menerbitkan Nomor PO dengan kode unik{" "}
-            <span className="font-semibold text-foreground">
-              PO-YYYYMM-XXXXXX
-            </span>
-            .
-          </Trans>
+          <Trans
+            i18nKey="projects:buyer_portal.form_desc"
+            components={{
+              1: (
+                <span className="font-semibold text-foreground">
+                  PO-YYYYMM-XXXXXX
+                </span>
+              ),
+            }}
+          />
         </CardDescription>
       </CardHeader>
       <CardContent className="p-6 flex flex-col gap-6">
