@@ -357,18 +357,18 @@ export async function uploadProfileSignature(file: File): Promise<string> {
     .upload(filePath, file, { upsert: true, contentType: file.type || "image/png" });
 
   if (uploadError) {
-    return readAsDataUrl();
+    throw new Error(`Gagal mengunggah tanda tangan ke Storage: ${uploadError.message}`);
   }
 
   const { data: signedData, error: signedErr } = await supabase.storage
     .from("altcycles-files")
     .createSignedUrl(filePath, 60 * 60 * 24 * 7);
 
-  if (!signedErr && signedData?.signedUrl) {
-    return signedData.signedUrl;
+  if (signedErr || !signedData?.signedUrl) {
+    throw new Error("Tanda tangan terunggah, tetapi gagal membuat tautan akses Storage.");
   }
 
-  return readAsDataUrl();
+  return signedData.signedUrl;
 }
 
 export async function uploadProfileAvatar(file: File): Promise<string> {

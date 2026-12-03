@@ -48,11 +48,12 @@ export async function markAllNotificationsRead(): Promise<void> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
-  await supabase
+  const { error } = await supabase
     .from("notifications")
     .update({ is_read: true })
     .eq("user_id", user.id)
     .eq("is_read", false);
+  if (error) throw new Error(error.message);
   invalidateAndNotifyDataChange("notifications");
 }
 
@@ -66,12 +67,15 @@ export async function recordExportLog(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
-  await supabase.from("export_logs").insert({
+  const { error } = await supabase.from("export_logs").insert({
     user_id: user.id,
     report_type: reportType,
     format,
     period_filter: periodFilter ?? null,
   });
+  if (error) {
+    console.warn("Gagal mencatat export_logs:", error.message);
+  }
 }
 
 // =============================================================================

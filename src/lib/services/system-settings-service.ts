@@ -88,8 +88,8 @@ export async function getCompanyProfile(): Promise<CompanyProfileRow> {
           },
         ],
       social_links_json:
-        localExt.social_links_json ??
-        data.social_links_json ?? [
+        data.social_links_json ??
+        localExt.social_links_json ?? [
           { platform: "Instagram", username: "@altvira.tech" },
           { platform: "LinkedIn", username: "altvira-technology" },
           { platform: "TikTok", username: "@altvira.tech" },
@@ -203,24 +203,17 @@ export async function uploadCompanyPkpProof(
     .upload(filePath, file, { upsert: true, contentType: resolvedMime });
 
   if (uploadError) {
-    const fallbackUrl = await readAsDataUrl();
-    return {
-      storagePath: fallbackUrl,
-      fileName: file.name,
-      mimeType: resolvedMime,
-      sizeBytes: file.size,
-      uploadedAt,
-    };
+    throw new Error(`Gagal mengunggah bukti PKP ke Storage: ${uploadError.message}`);
   }
 
   const { data: signedData, error: signedErr } = await supabase.storage
     .from("altcycles-files")
     .createSignedUrl(filePath, 60 * 60 * 24 * 7);
 
-  const storagePath =
-    !signedErr && signedData?.signedUrl
-      ? signedData.signedUrl
-      : await readAsDataUrl();
+  if (signedErr || !signedData?.signedUrl) {
+    throw new Error("Berkas terunggah, tetapi gagal membuat tautan akses Storage.");
+  }
+  const storagePath = signedData.signedUrl;
 
   return {
     storagePath,
@@ -650,24 +643,20 @@ export async function resetDocSequenceCounters(
 }
 
 export async function setAutoClosingStatus(enabled: boolean): Promise<boolean> {
-  demoStore.company.auto_closing_enabled = enabled;
   if (isDemoMode || !supabase) {
+    demoStore.company.auto_closing_enabled = enabled;
     invalidateAndNotifyDataChange("company_profile");
     return enabled;
   }
 
-  try {
-    const { error: updErr } = await supabase
-      .from("company_profile")
-      .update({ auto_closing_enabled: enabled })
-      .eq("id", 1);
-    if (!updErr) {
-      invalidateAndNotifyDataChange("company_profile");
-      return enabled;
-    }
-  } catch {
-    // Abaikan jika kolom di Supabase belum dimigrasi
+  const { error: updErr } = await supabase
+    .from("company_profile")
+    .update({ auto_closing_enabled: enabled })
+    .eq("id", 1);
+  if (updErr) {
+    throw new Error(updErr.message);
   }
+  demoStore.company.auto_closing_enabled = enabled;
   invalidateAndNotifyDataChange("company_profile");
   return enabled;
 }
@@ -1166,9 +1155,10 @@ export async function bulkUpdateDocSequencesResetPeriod(
   );
 
   if (error) {
-    const { data: currentSeqs } = await supabase
+    const { data: currentSeqs, error: seqFetchErr } = await supabase
       .from("doc_sequences")
       .select("doc_type");
+    if (seqFetchErr) throw new Error(seqFetchErr.message);
     if (currentSeqs) {
       for (const item of currentSeqs) {
         const patch: Partial<DocSequenceRow> = { reset_period: resetPeriod };
@@ -1179,10 +1169,11 @@ export async function bulkUpdateDocSequencesResetPeriod(
               ? "ALT/PRJ/{{tahun}}/{{urut}}"
               : `ALT/${item.doc_type}/{{tahun}}/{{bulan}}/{{urut}}`;
         }
-        await supabase
+        const { error: seqUpdErr } = await supabase
           .from("doc_sequences")
           .update(patch)
           .eq("doc_type", item.doc_type);
+        if (seqUpdErr) throw new Error(seqUpdErr.message);
       }
     }
   }

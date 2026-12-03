@@ -983,6 +983,18 @@ export type Database = {
         Update: Partial<ServiceProductRow>;
         Relationships: [];
       };
+      fixed_assets: {
+        Row: FixedAssetRow;
+        Insert: Pick<FixedAssetRow, "asset_code" | "asset_name" | "acquisition_date" | "acquisition_cost" | "useful_life_months" | "asset_account_id" | "accum_depr_account_id" | "expense_account_id"> & Partial<FixedAssetRow>;
+        Update: Partial<FixedAssetRow>;
+        Relationships: [];
+      };
+      fixed_asset_depreciations: {
+        Row: FixedAssetDepreciationRow;
+        Insert: Pick<FixedAssetDepreciationRow, "asset_id" | "period_id" | "journal_id" | "depreciation_amount" | "accumulated_after" | "book_value_after"> & Partial<FixedAssetDepreciationRow>;
+        Update: Partial<FixedAssetDepreciationRow>;
+        Relationships: [];
+      };
       customers: {
         Row: CustomerRow;
         Insert: Pick<CustomerRow, "code" | "name"> & Partial<CustomerRow>;

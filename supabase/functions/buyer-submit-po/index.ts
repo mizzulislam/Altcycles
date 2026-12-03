@@ -19,13 +19,17 @@ function buildCorsHeaders(req: Request): Record<string, string> {
     .filter(Boolean);
   const allowed = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
   const reqOrigin = req.headers.get("Origin")?.trim() ?? "";
-  const origin = allowed.includes(reqOrigin) ? reqOrigin : allowed[0];
-  return {
-    "Access-Control-Allow-Origin": origin,
+  const headers: Record<string, string> = {
     "Vary": "Origin",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   };
+  if (reqOrigin && allowed.includes(reqOrigin)) {
+    headers["Access-Control-Allow-Origin"] = reqOrigin;
+  }
+  return headers;
 }
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface SubmitPoRequest {
   clientName: string;
@@ -60,16 +64,49 @@ Deno.serve(async (req: Request) => {
 
     const body = (await req.json()) as SubmitPoRequest;
 
+    const clientName = body.clientName?.trim() ?? "";
+    const clientEmail = body.clientEmail?.trim() ?? "";
+    const clientCompany = body.clientCompany?.trim() ?? "";
+    const clientPhone = body.clientPhone?.trim() ?? "";
+    const quotationReference = body.quotationReference?.trim() ?? "";
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+
     if (
-      !body.clientName ||
-      body.clientName.trim().length < 2 ||
-      !body.clientEmail ||
-      !body.clientEmail.includes("@") ||
+      clientName.length < 2 ||
+      clientName.length > 150 ||
+      !EMAIL_REGEX.test(clientEmail) ||
+      clientEmail.length > 160 ||
+      clientCompany.length > 180 ||
+      clientPhone.length > 40 ||
+      quotationReference.length > 100 ||
       !Number.isFinite(body.poValue) ||
-      body.poValue <= 0
+      body.poValue <= 0 ||
+      rawItems.length === 0 ||
+      rawItems.length > 100
     ) {
       return new Response(
-        JSON.stringify({ error: "Data identitas klien atau nilai PO tidak valid." }),
+        JSON.stringify({ error: "Data identitas klien, rincian item, atau nilai PO tidak valid." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const sanitizedItems = rawItems.map((it) => ({
+      item: typeof it?.item === "string" ? it.item.trim().slice(0, 200) : "",
+      qty: Number(it?.qty),
+      price: Number(it?.price),
+    }));
+    if (
+      sanitizedItems.some(
+        (it) =>
+          it.item.length === 0 ||
+          !Number.isFinite(it.qty) ||
+          it.qty <= 0 ||
+          !Number.isFinite(it.price) ||
+          it.price < 0,
+      )
+    ) {
+      return new Response(
+        JSON.stringify({ error: "Setiap item PO wajib memiliki nama, kuantitas > 0, dan harga valid." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -121,22 +158,30 @@ Deno.serve(async (req: Request) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     const { data, error } = await adminClient.rpc("rpc_buyer_submit_po", {
-      p_client_name: body.clientName.trim(),
-      p_client_company: body.clientCompany?.trim() ?? "",
-      p_client_email: body.clientEmail.trim(),
-      p_client_phone: body.clientPhone?.trim() ?? "",
-      p_quotation_reference: body.quotationReference?.trim() ?? "",
+      p_client_name: clientName,
+      p_client_company: clientCompany,
+      p_client_email: clientEmail,
+      p_client_phone: clientPhone,
+      p_quotation_reference: quotationReference,
       p_po_value: Math.round(body.poValue),
-      p_items: body.items ?? [],
+      p_items: sanitizedItems,
       p_ip_hash: ipHash,
     });
 
     if (error) {
-      const status = error.message.includes("Batas laju") ? 429 : 400;
-      return new Response(JSON.stringify({ error: error.message }), {
-        status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      console.error("rpc_buyer_submit_po error:", error.message);
+      const isRateLimit = error.message.includes("Batas laju");
+      return new Response(
+        JSON.stringify({
+          error: isRateLimit
+            ? "Terlalu banyak pengajuan dalam waktu singkat. Silakan coba lagi nanti."
+            : "Gagal mengirim Purchase Order. Periksa kembali data Anda.",
+        }),
+        {
+          status: isRateLimit ? 429 : 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     }
 
     return new Response(JSON.stringify(data), {
@@ -144,8 +189,8 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Kesalahan internal server";
-    return new Response(JSON.stringify({ error: message }), {
+    console.error("buyer-submit-po exception:", err);
+    return new Response(JSON.stringify({ error: "Terjadi kesalahan internal pada server." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

@@ -350,14 +350,8 @@ export async function listFixedAssets(): Promise<{
       supabase.from("fixed_asset_depreciations").select("*"),
     ]);
 
-    if (aRes.error || dRes.error) {
-      return {
-        assets: structuredClone(localAssets).sort((a, b) =>
-          a.asset_code.localeCompare(b.asset_code),
-        ),
-        depreciations: structuredClone(localDeprs),
-      };
-    }
+    if (aRes.error) throw new Error(aRes.error.message);
+    if (dRes.error) throw new Error(dRes.error.message);
 
     return {
       assets: (aRes.data as FixedAssetRow[]) ?? [],
@@ -514,14 +508,6 @@ export async function saveFixedAsset(
       .select("*")
       .single();
     if (error) {
-      // Fallback ke store lokal bila tabel cloud belum dimigrasi
-      const idx = assets.findIndex((a) => a.id === input.id);
-      if (idx >= 0) {
-        assets[idx] = { ...assets[idx]!, ...payload, updated_at: now };
-        setLocalFixedAssetsStore(assets);
-        invalidateAndNotifyDataChange("accounts");
-        return structuredClone(assets[idx]!);
-      }
       throw new Error(error.message);
     }
     invalidateAndNotifyDataChange("accounts");
@@ -542,17 +528,7 @@ export async function saveFixedAsset(
     .select("*")
     .single();
   if (error) {
-    const fallbackCreated: FixedAssetRow = {
-      id: crypto.randomUUID(),
-      ...payload,
-      created_by: null,
-      created_at: now,
-      updated_at: now,
-    };
-    assets.push(fallbackCreated);
-    setLocalFixedAssetsStore(assets);
-    invalidateAndNotifyDataChange("accounts");
-    return structuredClone(fallbackCreated);
+    throw new Error(error.message);
   }
   invalidateAndNotifyDataChange("accounts");
   return data as FixedAssetRow;
@@ -562,13 +538,12 @@ export async function deleteFixedAsset(assetId: string): Promise<void> {
   const assets = getLocalFixedAssetsStore();
   const deprs = getLocalFixedAssetDepreciationsStore();
 
-  if (deprs.some((d) => d.asset_id === assetId)) {
-    throw new Error(
-      "Aset tetap sudah memiliki riwayat jurnal penyusutan terposting dan tidak dapat dihapus. Gunakan status Dilepas (Disposed) jika aset sudah tidak digunakan.",
-    );
-  }
-
   if (isDemoMode || !supabase) {
+    if (deprs.some((d) => d.asset_id === assetId)) {
+      throw new Error(
+        "Aset tetap sudah memiliki riwayat jurnal penyusutan terposting dan tidak dapat dihapus. Gunakan status Dilepas (Disposed) jika aset sudah tidak digunakan.",
+      );
+    }
     const actor = getDemoActor();
     if (actor.role !== "admin") {
       throw new Error("Hanya Bendahara (Admin) yang dapat menghapus Aset Tetap.");
@@ -583,16 +558,28 @@ export async function deleteFixedAsset(assetId: string): Promise<void> {
     return;
   }
 
-  const { error } = await supabase.from("fixed_assets").delete().eq("id", assetId);
+  const { data: existingDeprs, error: deprErr } = await supabase
+    .from("fixed_asset_depreciations")
+    .select("id")
+    .eq("asset_id", assetId)
+    .limit(1);
+  if (deprErr) throw new Error(deprErr.message);
+  if (existingDeprs && existingDeprs.length > 0) {
+    throw new Error(
+      "Aset tetap sudah memiliki riwayat jurnal penyusutan terposting dan tidak dapat dihapus. Gunakan status Dilepas (Disposed) jika aset sudah tidak digunakan.",
+    );
+  }
+
+  const { data: deletedRows, error } = await supabase
+    .from("fixed_assets")
+    .delete()
+    .eq("id", assetId)
+    .select("id");
   if (error) {
-    const idx = assets.findIndex((a) => a.id === assetId);
-    if (idx >= 0) {
-      assets.splice(idx, 1);
-      setLocalFixedAssetsStore(assets);
-      invalidateAndNotifyDataChange("accounts");
-      return;
-    }
     throw new Error(error.message);
+  }
+  if ((deletedRows?.length ?? 0) === 0) {
+    throw new Error("Aset tetap tidak ditemukan atau Anda tidak memiliki izin menghapusnya.");
   }
   invalidateAndNotifyDataChange("accounts");
 }
@@ -614,6 +601,167 @@ export interface RunPeriodDepreciationSummary {
 export async function runPeriodFixedAssetDepreciation(
   periodId: string,
 ): Promise<RunPeriodDepreciationSummary> {
+  if (!isDemoMode && supabase) {
+    const [periodsRes, assetsRes, deprsRes, journalsRes] = await Promise.all([
+      supabase.from("periods").select("*"),
+      supabase.from("fixed_assets").select("*").order("asset_code", { ascending: true }),
+      supabase.from("fixed_asset_depreciations").select("*"),
+      supabase
+        .from("journals")
+        .select("id, period_id, status, journal_type, description")
+        .eq("period_id", periodId)
+        .eq("status", "posted")
+        .eq("journal_type", "adjustment"),
+    ]);
+
+    if (periodsRes.error) throw new Error(periodsRes.error.message);
+    if (assetsRes.error) throw new Error(assetsRes.error.message);
+    if (deprsRes.error) throw new Error(deprsRes.error.message);
+    if (journalsRes.error) throw new Error(journalsRes.error.message);
+
+    const dbPeriods = (periodsRes.data ?? []) as PeriodRow[];
+    const dbAssets = (assetsRes.data ?? []) as FixedAssetRow[];
+    const dbDeprs = (deprsRes.data ?? []) as FixedAssetDepreciationRow[];
+    const dbJournals = journalsRes.data ?? [];
+
+    const period = dbPeriods.find((p) => p.id === periodId);
+    if (!period) {
+      throw new Error("Periode akuntansi tidak ditemukan.");
+    }
+    if (period.status === "closed") {
+      throw new Error(
+        `Periode ${period.name} sudah ditutup. Penyusutan tidak dapat diposting ke periode tertutup.`,
+      );
+    }
+
+    const periodsById = new Map(dbPeriods.map((p) => [p.id, p]));
+    let postedCount = 0;
+    let skippedCount = 0;
+    let totalDepreciationAmount = 0;
+    const generatedJournalIds: string[] = [];
+
+    for (const asset of dbAssets) {
+      const existingRecord = dbDeprs.find(
+        (d) => d.asset_id === asset.id && d.period_id === period.id,
+      );
+      const expectedDescPrefix = `Penyusutan Aset Tetap: ${asset.asset_code} -`;
+      const existingJournal = dbJournals.find((j) =>
+        j.description.startsWith(expectedDescPrefix),
+      );
+
+      if (existingRecord || existingJournal) {
+        skippedCount++;
+        continue;
+      }
+
+      const priorRecords = dbDeprs.filter((d) => {
+        if (d.asset_id !== asset.id) return false;
+        const recPeriod = periodsById.get(d.period_id);
+        if (!recPeriod) return true;
+        return recPeriod.end_date < period.start_date;
+      });
+      const priorAccum = priorRecords.reduce(
+        (sum, r) => sum + Number(r.depreciation_amount || 0),
+        0,
+      );
+
+      const calc = calculatePeriodDepreciation({
+        acquisitionDate: asset.acquisition_date,
+        acquisitionCost: Number(asset.acquisition_cost),
+        usefulLifeMonths: asset.useful_life_months,
+        salvageValue: Number(asset.salvage_value),
+        periodStartDate: period.start_date,
+        periodEndDate: period.end_date,
+        priorAccumulatedDepreciation: priorAccum,
+        priorElapsedMonths: priorRecords.length,
+        status: asset.status,
+        disposedDate: asset.disposed_date,
+      });
+
+      if (calc.depreciationAmount <= 0) {
+        if (asset.status !== calc.nextStatus) {
+          const { error: statusErr } = await supabase
+            .from("fixed_assets")
+            .update({ status: calc.nextStatus, updated_at: new Date().toISOString() })
+            .eq("id", asset.id);
+          if (statusErr) throw new Error(statusErr.message);
+        }
+        skippedCount++;
+        continue;
+      }
+
+      const headerDescription = `Penyusutan Aset Tetap: ${asset.asset_code} - ${asset.asset_name} (${period.name})`;
+      const creditLineDescription = `Akumulasi Penyusutan: ${asset.asset_code} - ${asset.asset_name} (${period.name})`;
+
+      const { data: createdJournalId, error: jrnErr } = await supabase.rpc(
+        "create_and_post_journal",
+        {
+          p_journal_date: period.end_date,
+          p_journal_type: "adjustment",
+          p_description: headerDescription,
+          p_lines: [
+            {
+              account_id: asset.expense_account_id,
+              project_id: null,
+              description: headerDescription,
+              debit: calc.depreciationAmount,
+              credit: 0,
+            },
+            {
+              account_id: asset.accum_depr_account_id,
+              project_id: null,
+              description: creditLineDescription,
+              debit: 0,
+              credit: calc.depreciationAmount,
+            },
+          ],
+          p_project_id: undefined,
+          p_source_type: "fixed_asset_depreciation",
+          p_source_id: asset.id,
+        },
+      );
+      if (jrnErr || !createdJournalId) {
+        throw new Error(jrnErr?.message ?? "Gagal memposting jurnal penyusutan aset.");
+      }
+
+      const { error: deprInsertErr } = await supabase
+        .from("fixed_asset_depreciations")
+        .insert({
+          asset_id: asset.id,
+          period_id: period.id,
+          journal_id: String(createdJournalId),
+          depreciation_amount: calc.depreciationAmount,
+          accumulated_after: calc.accumulatedAfter,
+          book_value_after: calc.bookValueAfter,
+        });
+      if (deprInsertErr) throw new Error(deprInsertErr.message);
+
+      if (asset.status !== calc.nextStatus) {
+        const { error: assetUpdErr } = await supabase
+          .from("fixed_assets")
+          .update({ status: calc.nextStatus, updated_at: new Date().toISOString() })
+          .eq("id", asset.id);
+        if (assetUpdErr) throw new Error(assetUpdErr.message);
+      }
+
+      postedCount++;
+      totalDepreciationAmount += calc.depreciationAmount;
+      generatedJournalIds.push(String(createdJournalId));
+    }
+
+    invalidateAndNotifyDataChange("journals");
+    invalidateAndNotifyDataChange("accounts");
+
+    return {
+      periodId: period.id,
+      periodName: period.name,
+      postedCount,
+      skippedCount,
+      totalDepreciationAmount,
+      generatedJournalIds,
+    };
+  }
+
   const assets = getLocalFixedAssetsStore();
   const deprs = getLocalFixedAssetDepreciationsStore();
 
@@ -623,7 +771,7 @@ export async function runPeriodFixedAssetDepreciation(
   }
   if (period.status === "closed") {
     throw new Error(
-      `Periode ${period.name} sudah ditutup.Penyusutan tidak dapat diposting ke periode tertutup.`,
+      `Periode ${period.name} sudah ditutup. Penyusutan tidak dapat diposting ke periode tertutup.`,
     );
   }
 

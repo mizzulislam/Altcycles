@@ -17,13 +17,19 @@ function buildCorsHeaders(req: Request): Record<string, string> {
     .filter(Boolean);
   const allowed = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
   const reqOrigin = req.headers.get("Origin")?.trim() ?? "";
-  const origin = allowed.includes(reqOrigin) ? reqOrigin : allowed[0];
-  return {
-    "Access-Control-Allow-Origin": origin,
+  const headers: Record<string, string> = {
     "Vary": "Origin",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   };
+  if (reqOrigin && allowed.includes(reqOrigin)) {
+    headers["Access-Control-Allow-Origin"] = reqOrigin;
+  }
+  return headers;
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const VALID_ROLES = new Set(["user", "admin", "super_admin"]);
 
 interface CreateUserPayload {
   action: "create_user" | "toggle_active" | "change_role";
@@ -69,11 +75,16 @@ Deno.serve(async (req: Request) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const { data: callerProfile } = await adminClient
       .from("profiles")
-      .select("id, role, is_active")
+      .select("id, role, roles, is_active")
       .eq("id", userRes.user.id)
       .single();
 
-    if (!callerProfile || !callerProfile.is_active || callerProfile.role !== "super_admin") {
+    const isSuperAdmin =
+      Boolean(callerProfile?.is_active) &&
+      (callerProfile?.role === "super_admin" ||
+        (Array.isArray(callerProfile?.roles) && callerProfile.roles.includes("super_admin")));
+
+    if (!isSuperAdmin || !callerProfile) {
       return new Response(
         JSON.stringify({ error: "Akses ditolak: hanya Super Admin aktif yang dapat mengelola akun." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -83,34 +94,62 @@ Deno.serve(async (req: Request) => {
     const body = (await req.json()) as CreateUserPayload;
 
     if (body.action === "create_user") {
-      if (!body.email || !body.password || !body.fullName || !body.role) {
-        return new Response(JSON.stringify({ error: "Data pembuatan pengguna belum lengkap." }), {
+      const email = body.email?.trim() ?? "";
+      const password = body.password ?? "";
+      const fullName = body.fullName?.trim() ?? "";
+      if (!email || !EMAIL_REGEX.test(email) || email.length > 160) {
+        return new Response(JSON.stringify({ error: "Format email tidak valid." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (password.length < 8 || password.length > 128) {
+        return new Response(JSON.stringify({ error: "Kata sandi minimal 8 karakter." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (fullName.length < 2 || fullName.length > 120 || !body.role || !VALID_ROLES.has(body.role)) {
+        return new Response(JSON.stringify({ error: "Nama lengkap atau peran pengguna tidak valid." }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
       const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
-        email: body.email,
-        password: body.password,
+        email,
+        password,
         email_confirm: true,
         user_metadata: {
-          full_name: body.fullName,
-          role: body.role,
+          full_name: fullName,
         },
       });
 
       if (createErr || !created.user) {
-        return new Response(JSON.stringify({ error: createErr?.message ?? "Gagal membuat pengguna." }), {
+        console.error("createUser error:", createErr?.message);
+        return new Response(JSON.stringify({ error: "Gagal membuat pengguna baru. Periksa apakah email sudah terdaftar." }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      await adminClient
+      const { error: profErr } = await adminClient
         .from("profiles")
-        .update({ created_by: callerProfile.id, role: body.role, full_name: body.fullName })
+        .update({
+          created_by: callerProfile.id,
+          role: body.role,
+          roles: [body.role],
+          full_name: fullName,
+        })
         .eq("id", created.user.id);
+
+      if (profErr) {
+        console.error("profile update after createUser error:", profErr.message);
+        return new Response(JSON.stringify({ error: "Akun auth dibuat tetapi gagal menyinkronkan profil." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       return new Response(JSON.stringify({ userId: created.user.id }), {
         status: 200,
@@ -119,6 +158,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "toggle_active" && body.targetUserId && typeof body.isActive === "boolean") {
+      if (!UUID_REGEX.test(body.targetUserId)) {
+        return new Response(JSON.stringify({ error: "ID pengguna tidak valid." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       if (body.targetUserId === callerProfile.id && !body.isActive) {
         return new Response(
           JSON.stringify({ error: "Super Admin tidak dapat menonaktifkan akunnya sendiri." }),
@@ -132,7 +177,8 @@ Deno.serve(async (req: Request) => {
         .eq("id", body.targetUserId);
 
       if (updErr) {
-        return new Response(JSON.stringify({ error: updErr.message }), {
+        console.error("toggle_active error:", updErr.message);
+        return new Response(JSON.stringify({ error: "Gagal memperbarui status aktif pengguna." }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -145,13 +191,27 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "change_role" && body.targetUserId && body.role) {
+      if (!UUID_REGEX.test(body.targetUserId) || !VALID_ROLES.has(body.role)) {
+        return new Response(JSON.stringify({ error: "Parameter perubahan peran tidak valid." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (body.targetUserId === callerProfile.id && body.role !== "super_admin") {
+        return new Response(
+          JSON.stringify({ error: "Super Admin tidak dapat menurunkan perannya sendiri." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
       const { error: roleErr } = await adminClient
         .from("profiles")
-        .update({ role: body.role })
+        .update({ role: body.role, roles: [body.role] })
         .eq("id", body.targetUserId);
 
       if (roleErr) {
-        return new Response(JSON.stringify({ error: roleErr.message }), {
+        console.error("change_role error:", roleErr.message);
+        return new Response(JSON.stringify({ error: "Gagal memperbarui peran pengguna." }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -168,8 +228,8 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Kesalahan internal server";
-    return new Response(JSON.stringify({ error: message }), {
+    console.error("admin-manage-users exception:", err);
+    return new Response(JSON.stringify({ error: "Terjadi kesalahan internal pada server." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
