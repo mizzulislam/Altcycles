@@ -172,15 +172,25 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_delete_user(UUID, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_delete_user(UUID, TEXT) TO authenticated, service_role;
 
--- 3. Tegakkan least-privilege EXECUTE pada RPC lain
-REVOKE ALL ON FUNCTION public.update_my_profile(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_my_profile(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.purge_sandbox_test_data() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.purge_sandbox_test_data() TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.set_all_doc_sequences_reset_period(TEXT, BOOLEAN) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.set_all_doc_sequences_reset_period(TEXT, BOOLEAN) TO authenticated, service_role;
+-- 3. Tegakkan least-privilege EXECUTE pada RPC lain (dinamis via pg_proc agar aman untuk semua signature)
+DO $$
+DECLARE
+  v_proc regprocedure;
+BEGIN
+  FOR v_proc IN
+    SELECT oid::regprocedure
+    FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace
+      AND proname IN (
+        'update_my_profile',
+        'purge_sandbox_test_data',
+        'set_all_doc_sequences_reset_period'
+      )
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon', v_proc);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated, service_role', v_proc);
+  END LOOP;
+END $$;
 
 -- 4. Izinkan format 'CSV' di export_logs
 DO $$
